@@ -1,0 +1,3437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PYCNOGON.IO — Hyperrealistic Sea Spider (Pycnogonida) 3D Simulator</title>
+  <style>
+    :root {
+      --bg-abyss: #041e2b;
+      --glass-bg: rgba(6, 28, 40, 0.58);
+      --glass-border: rgba(112, 235, 255, 0.22);
+      --accent-cyan: #48f0ff;
+      --accent-amber: #ffaa3b;
+      --accent-bio: #58ff9c;
+      --accent-danger: #ff4d6d;
+      --text-main: #e8f8ff;
+      --text-dim: #8ab8cb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-abyss);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 10px 32px rgba(0, 10, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+    }
+
+    #hud.active {
+      display: block;
+    }
+
+    #top-left {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      min-width: 224px;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .stat-line strong {
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls-mini {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(112, 235, 255, 0.14);
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-dim);
+    }
+
+    .controls-mini kbd {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      color: var(--text-main);
+    }
+
+    #leaderboard {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      width: 248px;
+      padding: 14px 16px;
+      border-radius: 14px;
+    }
+
+    #leaderboard h3 {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      margin-bottom: 2px;
+      color: var(--text-dim);
+    }
+
+    .lb-row.player {
+      background: rgba(72, 240, 255, 0.16);
+      color: #ffffff;
+      font-weight: 600;
+      border: 1px solid rgba(72, 240, 255, 0.35);
+    }
+
+    .lb-name {
+      max-width: 135px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lb-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-bio);
+    }
+
+    #radar-box {
+      position: absolute;
+      bottom: 34px;
+      left: 18px;
+      width: 176px;
+      height: 176px;
+      border-radius: 50%;
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #radar-canvas {
+      width: 162px;
+      height: 162px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(12, 58, 76, 0.65) 0%, rgba(3, 20, 30, 0.92) 100%);
+      border: 1px solid rgba(72, 240, 255, 0.28);
+    }
+
+    .radar-label {
+      position: absolute;
+      bottom: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    #bottom-gauges {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(460px, calc(100vw - 420px));
+      min-width: 280px;
+      padding: 14px 18px;
+      border-radius: 16px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .gauge-title {
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 11px;
+      color: var(--accent-cyan);
+    }
+
+    .gauge-meta {
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+      font-size: 12px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 10px;
+    }
+
+    .bar-fill-bio {
+      height: 100%;
+      width: 20%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #16c79a 0%, #58ff9c 55%, #b8ff66 100%);
+      box-shadow: 0 0 12px rgba(88, 255, 156, 0.55);
+      transition: width 0.12s ease-out;
+    }
+
+    .sub-bars {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .mini-bar-wrap .mini-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .mini-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .mini-fill-stamina {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #2196f3, #48f0ff);
+      transition: width 0.08s linear;
+    }
+
+    .mini-fill-hp {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff5964, #ffaa3b);
+      transition: width 0.12s ease-out;
+    }
+
+    #status-toast {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--accent-amber);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    #status-toast.visible {
+      opacity: 1;
+    }
+
+    #evo-panel {
+      position: fixed;
+      bottom: 146px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: none;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    #evo-panel.active {
+      display: flex;
+    }
+
+    .evo-card {
+      width: 215px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      border: 1px solid rgba(88, 255, 156, 0.35);
+    }
+
+    .evo-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-bio);
+      background: rgba(12, 48, 62, 0.85);
+    }
+
+    .evo-key {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(88, 255, 156, 0.18);
+      color: var(--accent-bio);
+      margin-bottom: 6px;
+    }
+
+    .evo-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .evo-desc {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-dim);
+    }
+
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, rgba(10, 56, 76, 0.55) 0%, rgba(3, 18, 27, 0.88) 100%);
+      backdrop-filter: blur(8px);
+    }
+
+    #start-card {
+      width: min(460px, 92vw);
+      padding: 32px 28px;
+      border-radius: 22px;
+      text-align: center;
+    }
+
+    #start-card h1 {
+      font-size: 32px;
+      letter-spacing: 0.14em;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(72, 240, 255, 0.4);
+    }
+
+    #start-card .subtitle {
+      margin-top: 6px;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+
+    #start-card p.desc {
+      margin-top: 14px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-dim);
+    }
+
+    .input-group {
+      margin-top: 20px;
+      text-align: left;
+    }
+
+    .input-group label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    #player-name-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(112, 235, 255, 0.3);
+      background: rgba(3, 19, 28, 0.78);
+      color: #ffffff;
+      font-size: 15px;
+      outline: none;
+    }
+
+    #player-name-input:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(72, 240, 255, 0.16);
+    }
+
+    #dive-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #031924;
+      background: linear-gradient(135deg, #48f0ff 0%, #58ff9c 100%);
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(72, 240, 255, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    #dive-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    #death-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(255, 77, 109, 0.16);
+      border: 1px solid rgba(255, 77, 109, 0.4);
+      color: #ff9eb0;
+      font-size: 12px;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Start / Respawn Screen -->
+  <div id="start-screen">
+    <div id="start-card" class="glass">
+      <h1>PYCNOGON.IO</h1>
+      <div class="subtitle">Abyssal Pycnogonida Survival &amp; Evolution</div>
+      <p class="desc">
+        Stalk the abyssal seabed as a multi-jointed Sea Spider. Latch your muscular three-lipped proboscis onto anemones, sponges, sea cucumbers, and rival spiders to pump glowing biomass through your translucent leg tubes.
+      </p>
+      <div id="death-banner"></div>
+      <div class="input-group">
+        <label for="player-name-input">Specimen Designation</label>
+        <input id="player-name-input" type="text" maxlength="18" value="Pycnogon-01" placeholder="Enter sea spider name..." />
+      </div>
+      <button id="dive-btn" type="button">DIVE TO SEABED</button>
+    </div>
+  </div>
+
+  <!-- Active HUD -->
+  <div id="hud">
+    <div id="top-left" class="glass">
+      <div class="brand-tag">PYCNOGON.IO // BATHYAL</div>
+      <div class="stat-line"><span>Specimen</span><strong id="hud-name">Pycnogon-01</strong></div>
+      <div class="stat-line"><span>Leg Count</span><strong id="hud-legs">8 Legs</strong></div>
+      <div class="stat-line"><span>Leg Span</span><strong id="hud-span">3.4 m</strong></div>
+      <div class="stat-line"><span>Mutations</span><strong id="hud-muts">None</strong></div>
+      <div class="controls-mini">
+        <kbd>WASD</kbd> / <kbd>Arrows</kbd> Scuttle &nbsp;
+        <kbd>Mouse</kbd> Orbit &amp; Aim<br />
+        <kbd>Hold LMB</kbd> Proboscis Siphon &nbsp;
+        <kbd>Space</kbd> Umbrella Swim / Escape<br />
+        <kbd>Shift</kbd> Sand Burrow &nbsp;
+        <kbd>1-3</kbd> Evolve
+      </div>
+    </div>
+
+    <div id="leaderboard" class="glass">
+      <h3><span>Abyssal Leaderboard</span><span>SPAN</span></h3>
+      <div id="lb-list"></div>
+    </div>
+
+    <div id="status-toast" class="glass"></div>
+
+    <div id="evo-panel"></div>
+
+    <div id="radar-box" class="glass">
+      <canvas id="radar-canvas" width="162" height="162"></canvas>
+      <div class="radar-label">Benthic Sonar Radar</div>
+    </div>
+
+    <div id="bottom-gauges" class="glass">
+      <div class="gauge-header">
+        <span class="gauge-title">Biomass &amp; Leg Organ Fill</span>
+        <span class="gauge-meta">
+          <span id="hud-bio-pct">20%</span> &nbsp;|&nbsp;
+          Depth: <strong id="hud-depth">1,420 m</strong>
+        </span>
+      </div>
+      <div class="bar-track">
+        <div id="bio-bar" class="bar-fill-bio"></div>
+      </div>
+      <div class="sub-bars">
+        <div class="mini-bar-wrap">
+          <div class="mini-label"><span>Umbrella Stamina</span><span id="hud-stam">100%</span></div>
+          <div class="mini-track"><div id="stam-bar" class="mini-fill-stamina"></div></div>
+        </div>
+        <div class="mini-bar-wrap">
+          <div class="mini-label"><span>Exoskeleton Vitality</span><span id="hud-hp">100%</span></div>
+          <div class="mini-track"><div id="hp-bar" class="mini-fill-hp"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    window.addEventListener('error', (ev) => {
+      const box = document.getElementById('death-banner');
+      if (box) {
+        box.style.display = 'block';
+        const loc = ev.filename ? ` (${ev.filename.split('/').pop()}:${ev.lineno})` : '';
+        box.textContent = 'Runtime error: ' + (ev.message || 'Unknown error') + loc;
+      }
+      const start = document.getElementById('start-screen');
+      if (start) start.style.display = 'flex';
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const box = document.getElementById('death-banner');
+      if (box) {
+        box.style.display = 'block';
+        box.textContent = 'Promise error: ' + (ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason));
+      }
+      const start = document.getElementById('start-screen');
+      if (start) start.style.display = 'flex';
+    });
+
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. DETERMINISTIC & FRACTAL NOISE UTILITIES
+    // =========================================================================
+    function hash2(x, y) {
+      let n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return n - Math.floor(n);
+    }
+
+    function smoothNoise2D(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3.0 - 2.0 * fx);
+      const uy = fy * fy * (3.0 - 2.0 * fy);
+
+      const a = hash2(ix, iy);
+      const b = hash2(ix + 1, iy);
+      const c = hash2(ix, iy + 1);
+      const d = hash2(ix + 1, iy + 1);
+
+      return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+    }
+
+    function fbm2D(x, y, octaves = 5) {
+      let value = 0.0;
+      let amp = 0.5;
+      let freq = 1.0;
+      let norm = 0.0;
+      for (let i = 0; i < octaves; i++) {
+        value += amp * smoothNoise2D(x * freq, y * freq);
+        norm += amp;
+        amp *= 0.5;
+        freq *= 2.03;
+      }
+      return value / norm;
+    }
+
+    function ridged2D(x, y, octaves = 4) {
+      let sum = 0.0;
+      let amp = 0.5;
+      let freq = 1.0;
+      let weight = 1.0;
+      for (let i = 0; i < octaves; i++) {
+        let n = 1.0 - Math.abs(smoothNoise2D(x * freq, y * freq) * 2.0 - 1.0);
+        n = n * n * weight;
+        weight = Math.min(1.0, Math.max(0.0, n * 1.8));
+        sum += n * amp;
+        freq *= 2.15;
+        amp *= 0.5;
+      }
+      return sum;
+    }
+
+    const WORLD_SIZE = 440;
+    const HALF_WORLD = WORLD_SIZE * 0.5;
+    const TERRAIN_SEGMENTS = 240;
+
+    const VENTS = [
+      { x: -75, z: -65, y: 0, radius: 14 },
+      { x: 92, z: -85, y: 0, radius: 15 },
+      { x: -85, z: 98, y: 0, radius: 14 },
+      { x: 78, z: 84, y: 0, radius: 15 },
+      { x: 0, z: -135, y: 0, radius: 13 }
+    ];
+
+    function getTerrainHeight(x, z) {
+      const base = fbm2D(x * 0.011 + 13.7, z * 0.011 - 7.3, 5);
+      const ripple = Math.sin(x * 0.34 + fbm2D(x * 0.05, z * 0.05, 2) * 5.0) * 0.14;
+      const ridge = ridged2D(x * 0.018 - 4.1, z * 0.018 + 9.2, 4);
+      const fissureRaw = Math.abs(fbm2D(x * 0.022 + 31.0, z * 0.022 + 19.0, 3) - 0.5);
+      const fissure = Math.pow(Math.max(0.0, 1.0 - fissureRaw * 11.5), 2.5) * -7.5;
+
+      let h = (base - 0.45) * 14.0 + ridge * 7.2 + fissure + ripple;
+
+      for (let i = 0; i < VENTS.length; i++) {
+        const v = VENTS[i];
+        const dx = x - v.x;
+        const dz = z - v.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < v.radius * 1.6) {
+          const t = 1.0 - dist / (v.radius * 1.6);
+          h -= t * t * 2.2;
+        }
+      }
+
+      const edgeDist = Math.max(Math.abs(x), Math.abs(z));
+      if (edgeDist > HALF_WORLD - 35) {
+        const edgeFactor = Math.min(1.0, (edgeDist - (HALF_WORLD - 35)) / 35);
+        h += edgeFactor * edgeFactor * 9.0;
+      }
+
+      return h;
+    }
+
+    for (const v of VENTS) {
+      v.y = getTerrainHeight(v.x, v.z);
+    }
+
+    function getTerrainNormal(x, z, target = new THREE.Vector3()) {
+      const eps = 0.45;
+      const hL = getTerrainHeight(x - eps, z);
+      const hR = getTerrainHeight(x + eps, z);
+      const hD = getTerrainHeight(x, z - eps);
+      const hU = getTerrainHeight(x, z + eps);
+      target.set(hL - hR, 2.0 * eps, hD - hU).normalize();
+      return target;
+    }
+
+    // =========================================================================
+    // 2. PROCEDURAL WEB AUDIO SYNTHESIZER
+    // =========================================================================
+    class AbyssalAudio {
+      constructor() {
+        this.ctx = null;
+        this.initialized = false;
+        this.siphonGain = null;
+        this.siphonOsc = null;
+        this.ambientGain = null;
+      }
+
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+
+          const bufferSize = this.ctx.sampleRate * 3;
+          const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let lastOut = 0.0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            lastOut = (lastOut + 0.02 * white) / 1.02;
+            data[i] = lastOut * 3.2;
+          }
+
+          const noiseSource = this.ctx.createBufferSource();
+          noiseSource.buffer = noiseBuffer;
+          noiseSource.loop = true;
+
+          const lowpass = this.ctx.createBiquadFilter();
+          lowpass.type = 'lowpass';
+          lowpass.frequency.value = 115;
+
+          this.ambientGain = this.ctx.createGain();
+          this.ambientGain.gain.value = 0.22;
+
+          noiseSource.connect(lowpass);
+          lowpass.connect(this.ambientGain);
+          this.ambientGain.connect(this.ctx.destination);
+          noiseSource.start();
+
+          this.siphonOsc = this.ctx.createOscillator();
+          this.siphonOsc.type = 'sine';
+          this.siphonOsc.frequency.value = 78;
+
+          const lfo = this.ctx.createOscillator();
+          lfo.type = 'triangle';
+          lfo.frequency.value = 8.5;
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.value = 26;
+          lfo.connect(lfoGain);
+          lfoGain.connect(this.siphonOsc.frequency);
+
+          const siphonFilter = this.ctx.createBiquadFilter();
+          siphonFilter.type = 'bandpass';
+          siphonFilter.frequency.value = 260;
+          siphonFilter.Q.value = 2.4;
+
+          this.siphonGain = this.ctx.createGain();
+          this.siphonGain.gain.value = 0.0;
+
+          this.siphonOsc.connect(siphonFilter);
+          siphonFilter.connect(this.siphonGain);
+          this.siphonGain.connect(this.ctx.destination);
+
+          this.siphonOsc.start();
+          lfo.start();
+
+          this.initialized = true;
+        } catch (_) {}
+      }
+
+      playBenthicMicroSound(kind = 'shrimp', intensity = 1.0) {
+        if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          if (kind === 'shrimp') {
+            // Subtle high-frequency snapping shrimp micro-pop filtered through bathyal water
+            const len = Math.floor(this.ctx.sampleRate * 0.028);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              const env = Math.pow(1 - i / len, 5.0);
+              ch[i] = (Math.random() * 2 - 1) * env;
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.value = 1850 + Math.random() * 900;
+            bp.Q.value = 4.5;
+            const g = this.ctx.createGain();
+            g.gain.value = Math.min(0.055, 0.025 * intensity);
+            src.connect(bp);
+            bp.connect(g);
+            g.connect(this.ctx.destination);
+            src.start(now);
+          } else {
+            // Soft granular sand shift
+            const len = Math.floor(this.ctx.sampleRate * 0.09);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const ch = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) {
+              ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI) * 0.5;
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 640;
+            const g = this.ctx.createGain();
+            g.gain.value = Math.min(0.08, 0.035 * intensity);
+            src.connect(lp);
+            lp.connect(g);
+            g.connect(this.ctx.destination);
+            src.start(now);
+          }
+        } catch (_) {}
+      }
+
+      playFootstep(intensity = 1.0) {
+        if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const dur = 0.045;
+          const len = Math.floor(this.ctx.sampleRate * dur);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, 2.2);
+            ch[i] = (Math.random() * 2 - 1) * env * 0.45;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const hp = this.ctx.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.frequency.value = 1400 + Math.random() * 900;
+          hp.Q.value = 3.0;
+
+          const g = this.ctx.createGain();
+          g.gain.value = Math.min(0.14, 0.045 * intensity);
+
+          src.connect(hp);
+          hp.connect(g);
+          g.connect(this.ctx.destination);
+          src.start(now);
+        } catch (_) {}
+      }
+
+      playUmbrellaPulse() {
+        if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(135, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.16);
+          osc.frequency.exponentialRampToValueAtTime(95, now + 0.42);
+
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.18, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+          osc.connect(g);
+          g.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } catch (_) {}
+      }
+
+      playEvolutionChime() {
+        if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const notes = [65.41, 98.0, 130.81, 196.0];
+          notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = idx === 0 ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            const g = this.ctx.createGain();
+            g.gain.setValueAtTime(0.001, now + idx * 0.08);
+            g.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.11, now + idx * 0.08 + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0008, now + idx * 0.08 + 0.75);
+            osc.connect(g);
+            g.connect(this.ctx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.78);
+          });
+        } catch (_) {}
+      }
+
+      playBurrowPuff() {
+        if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * 0.28);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(520, now);
+          lp.frequency.exponentialRampToValueAtTime(140, now + 0.28);
+          const g = this.ctx.createGain();
+          g.gain.value = 0.14;
+          src.connect(lp);
+          lp.connect(g);
+          g.connect(this.ctx.destination);
+          src.start(now);
+        } catch (_) {}
+      }
+
+      setSiphoning(active, pitchBoost = 0) {
+        if (!this.initialized || !this.ctx || !this.siphonGain || this.ctx.state !== 'running') return;
+        try {
+          const now = this.ctx.currentTime;
+          this.siphonGain.gain.setTargetAtTime(active ? 0.16 : 0.0, now, 0.06);
+          this.siphonOsc.frequency.setTargetAtTime(76 + pitchBoost * 24, now, 0.08);
+        } catch (_) {}
+      }
+    }
+
+    const audio = new AbyssalAudio();
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, RENDERER, VOLUMETRIC FOG & SHARP CAUSTICS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const FOG_COLOR = new THREE.Color('#041e2b');
+    scene.background = FOG_COLOR.clone();
+    scene.fog = new THREE.FogExp2(0x041e2b, 0.0115);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 340);
+    camera.position.set(0, 8, 15);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minPolarAngle = 0.16;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 34.0;
+    controls.enablePan = false;
+
+    const hemiLight = new THREE.HemisphereLight(0x36b5d8, 0x051822, 1.15);
+    scene.add(hemiLight);
+
+    // Bathyal (1,420 m) submersible / bioluminescent spotlight cone + subtle depth ambience
+    const bathyalSpot = new THREE.SpotLight(0x7af4ff, 18.0, 44, Math.PI * 0.24, 0.65, 1.35);
+    bathyalSpot.position.set(0, 5, 0);
+    bathyalSpot.target.position.set(0, 0, 6);
+    bathyalSpot.castShadow = true;
+    bathyalSpot.shadow.mapSize.set(1024, 1024);
+    bathyalSpot.shadow.bias = -0.0005;
+    scene.add(bathyalSpot);
+    scene.add(bathyalSpot.target);
+
+    const sunLight = new THREE.DirectionalLight(0x52c8e8, 0.85);
+    sunLight.position.set(45, 95, 35);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 230;
+    const dShadow = 58;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    const godRayMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(0x5beeff) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          float edgeFade = pow(abs(dot(vNormalView, vViewDir)), 1.7);
+          float verticalFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
+          float shimmer = 0.65 + 0.35 * sin(vUv.x * 28.0 + uTime * 1.4) * cos(vUv.y * 10.0 - uTime * 0.9);
+          float alpha = edgeFade * verticalFade * shimmer * 0.055;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `
+    });
+
+    const godRayGroup = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const rayGeo = new THREE.CylinderGeometry(2.5, 11.0, 75, 20, 1, true);
+      const rayMesh = new THREE.Mesh(rayGeo, godRayMat);
+      const ang = (i / 9) * Math.PI * 2;
+      const rad = 22 + (i % 3) * 24;
+      rayMesh.position.set(Math.cos(ang) * rad, 32, Math.sin(ang) * rad);
+      rayMesh.rotation.z = (Math.random() - 0.5) * 0.18;
+      rayMesh.rotation.x = (Math.random() - 0.5) * 0.18;
+      godRayGroup.add(rayMesh);
+    }
+    scene.add(godRayGroup);
+
+    // =========================================================================
+    // 4. PROCEDURAL SEABED TERRAIN WITH SHARP CAUSTICS, SLOPE & AO SHADER
+    // =========================================================================
+    const SURGE_DIR = new THREE.Vector2(0.82, 0.57).normalize();
+    const TRACK_WORLD_SIZE = 72.0;
+    const TRACK_RES = 256;
+
+    const trackRT_A = new THREE.WebGLRenderTarget(TRACK_RES, TRACK_RES, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: THREE.HalfFloatType
+    });
+    const trackRT_B = new THREE.WebGLRenderTarget(TRACK_RES, TRACK_RES, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: THREE.HalfFloatType
+    });
+
+    const trackUpdateScene = new THREE.Scene();
+    const trackUpdateCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const trackUniforms = {
+      uPrevTrack: { value: trackRT_A.texture },
+      uTime: { value: 0.0 },
+      uDt: { value: 0.016 },
+      uTrackCenter: { value: new THREE.Vector2(0, 0) },
+      uPrevCenter: { value: new THREE.Vector2(0, 0) },
+      uTrackSize: { value: TRACK_WORLD_SIZE },
+      uSurgeDir: { value: SURGE_DIR.clone() },
+      uStampPos: { value: new THREE.Vector2(-999, -999) },
+      uStampRadius: { value: 0.0 },
+      uStampStrength: { value: 0.0 }
+    };
+    const trackUpdateMat = new THREE.ShaderMaterial({
+      uniforms: trackUniforms,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uPrevTrack;
+        uniform float uTime;
+        uniform float uDt;
+        uniform vec2 uTrackCenter;
+        uniform vec2 uPrevCenter;
+        uniform float uTrackSize;
+        uniform vec2 uSurgeDir;
+        uniform vec2 uStampPos;
+        uniform float uStampRadius;
+        uniform float uStampStrength;
+        varying vec2 vUv;
+
+        void main() {
+          // Advect UV for world-locked window shift + gentle bottom current smoothing
+          vec2 worldDelta = uTrackCenter - uPrevCenter;
+          vec2 uvShift = worldDelta / uTrackSize;
+          vec2 currentAdvect = uSurgeDir * (0.008 * uDt);
+          vec2 sampleUv = vUv + uvShift - currentAdvect;
+
+          float prevGroove = 0.0;
+          if (sampleUv.x >= 0.0 && sampleUv.x <= 1.0 && sampleUv.y >= 0.0 && sampleUv.y <= 1.0) {
+            prevGroove = texture2D(uPrevTrack, sampleUv).r;
+          }
+
+          // Smoothly relax grooves back toward zero over time
+          float smoothed = prevGroove * exp(-uDt * 0.28);
+
+          // World position of this texel
+          vec2 texWorld = uTrackCenter + (vUv - 0.5) * uTrackSize;
+          float d = length(texWorld - uStampPos);
+          float stamp = 0.0;
+          if (uStampRadius > 0.001 && uStampStrength > 0.0001) {
+            stamp = exp(-(d * d) / (2.0 * uStampRadius * uStampRadius)) * uStampStrength;
+          }
+
+          float val = clamp(smoothed + stamp, 0.0, 1.0);
+          gl_FragColor = vec4(val, val, val, 1.0);
+        }
+      `
+    });
+    trackUpdateScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), trackUpdateMat));
+
+    function stampTrackGroove(wx, wz, radius = 0.55, strength = 0.25) {
+      trackUniforms.uStampPos.value.set(wx, wz);
+      trackUniforms.uStampRadius.value = radius;
+      trackUniforms.uStampStrength.value = strength;
+      const prevTarget = renderer.getRenderTarget();
+      renderer.setRenderTarget(trackRT_B);
+      renderer.render(trackUpdateScene, trackUpdateCam);
+      renderer.setRenderTarget(prevTarget);
+      // Swap A/B
+      const tmp = trackRT_A.texture;
+      trackRT_A.texture = trackRT_B.texture;
+      trackRT_B.texture = tmp;
+      trackUniforms.uPrevTrack.value = trackRT_A.texture;
+      trackUniforms.uStampStrength.value = 0.0;
+    }
+
+    const sharedUniforms = {
+      uTime: { value: 0.0 },
+      uFogColor: { value: FOG_COLOR.clone() },
+      uFogDensity: { value: 0.0135 },
+      uSunDir: { value: new THREE.Vector3(45, 95, 35).normalize() },
+      uSurgeDir: { value: SURGE_DIR.clone() },
+      uTrackMap: { value: trackRT_A.texture },
+      uTrackCenter: { value: new THREE.Vector2(0, 0) },
+      uTrackSize: { value: TRACK_WORLD_SIZE }
+    };
+
+    const terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
+    terrainGeo.rotateX(-Math.PI / 2);
+
+    const posAttr = terrainGeo.attributes.position;
+    const slopes = new Float32Array(posAttr.count);
+    const aoVals = new Float32Array(posAttr.count);
+    const tmpNorm = new THREE.Vector3();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i);
+      const vz = posAttr.getZ(i);
+      const vy = getTerrainHeight(vx, vz);
+      posAttr.setY(i, vy);
+
+      getTerrainNormal(vx, vz, tmpNorm);
+      slopes[i] = 1.0 - Math.max(0.0, tmpNorm.y);
+
+      const n1 = getTerrainHeight(vx + 2.2, vz);
+      const n2 = getTerrainHeight(vx - 2.2, vz);
+      const n3 = getTerrainHeight(vx, vz + 2.2);
+      const n4 = getTerrainHeight(vx, vz - 2.2);
+      const avgN = (n1 + n2 + n3 + n4) * 0.25;
+      const concavity = THREE.MathUtils.clamp((avgN - vy) * 0.28, 0.0, 0.65);
+      aoVals[i] = 1.0 - concavity;
+    }
+
+    terrainGeo.setAttribute('aSlope', new THREE.BufferAttribute(slopes, 1));
+    terrainGeo.setAttribute('aAO', new THREE.BufferAttribute(aoVals, 1));
+    terrainGeo.computeVertexNormals();
+
+    const terrainMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: sharedUniforms.uTime,
+        uFogColor: sharedUniforms.uFogColor,
+        uFogDensity: sharedUniforms.uFogDensity,
+        uSunDir: sharedUniforms.uSunDir,
+        uTrackMap: sharedUniforms.uTrackMap,
+        uTrackCenter: sharedUniforms.uTrackCenter,
+        uTrackSize: sharedUniforms.uTrackSize
+      },
+      vertexShader: `
+        attribute float aSlope;
+        attribute float aAO;
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vSlope;
+        varying float vAO;
+
+        void main() {
+          vSlope = aSlope;
+          vAO = aAO;
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldPos = worldPosition.xyz;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform vec3 uSunDir;
+        uniform sampler2D uTrackMap;
+        uniform vec2 uTrackCenter;
+        uniform float uTrackSize;
+
+        varying vec3 vWorldPos;
+        varying vec3 vNormal;
+        varying float vSlope;
+        varying float vAO;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float causticPattern(vec2 uv, float t) {
+          vec2 p = uv * 0.42;
+          float minDist1 = 9.0;
+          float minDist2 = 9.0;
+          vec2 g = floor(p);
+          vec2 f = fract(p);
+
+          for (int y = -1; y <= 1; y++) {
+            for (int x = -1; x <= 1; x++) {
+              vec2 lattice = vec2(float(x), float(y));
+              vec2 cellId = g + lattice;
+              float rnd = hash21(cellId);
+              vec2 offset = 0.5 + 0.42 * sin(t * 1.35 + 6.2831 * vec2(rnd, fract(rnd * 17.3)));
+              float d = length(lattice + offset - f);
+              if (d < minDist1) {
+                minDist2 = minDist1;
+                minDist1 = d;
+              } else if (d < minDist2) {
+                minDist2 = d;
+              }
+            }
+          }
+          float ridge = clamp(1.0 - (minDist2 - minDist1) * 4.8, 0.0, 1.0);
+          return pow(ridge, 3.6);
+        }
+
+        void main() {
+          vec2 xz = vWorldPos.xz;
+          float fineGrain = noise2(xz * 4.5) * 0.6 + noise2(xz * 14.0) * 0.4;
+          float sandRipple = 0.5 + 0.5 * sin(xz.x * 1.45 + noise2(xz * 0.25) * 6.5);
+
+          vec3 siltColor = mix(vec3(0.27, 0.31, 0.33), vec3(0.42, 0.39, 0.33), sandRipple * 0.75 + fineGrain * 0.25);
+
+          float gravelNoise = noise2(xz * 0.12 + 8.4) * noise2(xz * 2.8);
+          float shellSpeck = smoothstep(0.72, 0.94, hash21(floor(xz * 5.5)));
+          vec3 gravelColor = mix(vec3(0.35, 0.34, 0.31), vec3(0.76, 0.74, 0.68), shellSpeck * 0.8 + gravelNoise * 0.2);
+
+          float basaltPore = smoothstep(0.32, 0.78, noise2(xz * 1.9 - 3.2) * 0.6 + noise2(xz * 7.5) * 0.4);
+          vec3 basaltColor = mix(vec3(0.05, 0.08, 0.11), vec3(0.14, 0.19, 0.23), basaltPore);
+
+          float gravelMask = smoothstep(0.45, 0.72, gravelNoise) * (1.0 - smoothstep(0.14, 0.28, vSlope));
+          float rockMask = smoothstep(0.13, 0.31, vSlope + (fineGrain - 0.5) * 0.06);
+
+          vec3 baseAlbedo = mix(siltColor, gravelColor, gravelMask);
+          baseAlbedo = mix(baseAlbedo, basaltColor, rockMask);
+
+          vec3 n = normalize(vNormal + vec3((fineGrain - 0.5) * 0.16, 0.0, (sandRipple - 0.5) * 0.12));
+          float ndotl = max(dot(n, normalize(uSunDir)), 0.18);
+
+          vec2 flowA = xz + vec2(uTime * 0.45, -uTime * 0.32);
+          vec2 flowB = xz * 1.27 - vec2(uTime * 0.28, uTime * 0.41);
+          float caustics = (causticPattern(flowA, uTime) + 0.65 * causticPattern(flowB, uTime * 1.2)) * ndotl;
+
+          // Real-time track heightmap groove carving & disturbed silt shading
+          vec2 trackUv = (xz - uTrackCenter) / uTrackSize + 0.5;
+          float groove = 0.0;
+          if (trackUv.x > 0.01 && trackUv.x < 0.99 && trackUv.y > 0.01 && trackUv.y < 0.99) {
+            float texel = 1.0 / 256.0;
+            float gC = texture2D(uTrackMap, trackUv).r;
+            float gX = texture2D(uTrackMap, trackUv + vec2(texel, 0.0)).r;
+            float gZ = texture2D(uTrackMap, trackUv + vec2(0.0, texel)).r;
+            groove = gC;
+            n = normalize(n + vec3((gC - gX) * 2.4, 0.0, (gC - gZ) * 2.4));
+            ndotl = max(dot(n, normalize(uSunDir)), 0.14);
+          }
+
+          vec3 disturbedSilt = mix(baseAlbedo, vec3(0.14, 0.18, 0.21), clamp(groove * 0.65, 0.0, 0.65));
+          disturbedSilt *= (1.0 - groove * 0.28);
+
+          vec3 litColor = disturbedSilt * (0.36 + 0.72 * ndotl) * vAO;
+          litColor += vec3(0.32, 0.86, 0.98) * caustics * 0.52 * (1.0 - groove * 0.4);
+
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
+          vec3 finalColor = mix(litColor, uFogColor, clamp(fogFactor, 0.0, 1.0));
+
+          gl_FragColor = vec4(finalColor, 1.0);
+        }
+      `
+    });
+
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    scene.add(terrainMesh);
+
+    // =========================================================================
+    // 5. DENSE INSTANCED SEABED FLORA, CORALS, SPONGES, ROCKS & VENTS
+    // =========================================================================
+    function createCulledInstances(geo, mat, count, castShadow = true, receiveShadow = true) {
+      const inst = new THREE.InstancedMesh(geo, mat, count);
+      inst.castShadow = castShadow;
+      inst.receiveShadow = receiveShadow;
+      inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      inst.frustumCulled = false;
+      scene.add(inst);
+      return {
+        mesh: inst,
+        count,
+        baseMatrices: new Array(count),
+        positions: new Array(count),
+        scales: new Array(count),
+        phases: new Array(count)
+      };
+    }
+
+    const kelpMat = new THREE.MeshStandardMaterial({
+      color: 0x1a7a5c,
+      roughness: 0.55,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+    kelpMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = sharedUniforms.uTime;
+      shader.vertexShader = `
+        uniform float uTime;
+        ${shader.vertexShader}
+      `.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+        float hFactor = clamp(position.y / 3.2, 0.0, 1.0);
+        float surgePhase = uTime * 1.75 + (wp.x * 0.82 + wp.z * 0.57) * 0.32;
+        float surgeWave = sin(surgePhase) * 0.36 + sin(surgePhase * 2.1 + 0.7) * 0.12;
+        float sway = surgeWave * 0.82 * hFactor * hFactor;
+        transformed.x += sway;
+        transformed.z += sway * 0.68 + cos(uTime * 1.3 + wp.z * 0.29) * 0.14 * hFactor * hFactor;
+        `
+      );
+    };
+
+    const kelpBladeGeo = new THREE.PlaneGeometry(0.24, 3.2, 1, 6);
+    kelpBladeGeo.translate(0, 1.6, 0);
+
+    const KELP_COUNT = 3200;
+    const kelpSystem = createCulledInstances(kelpBladeGeo, kelpMat, KELP_COUNT, true, false);
+    const dummy = new THREE.Object3D();
+
+    let kelpIdx = 0;
+    for (let c = 0; c < 260 && kelpIdx < KELP_COUNT; c++) {
+      const cx = (Math.random() - 0.5) * (WORLD_SIZE - 40);
+      const cz = (Math.random() - 0.5) * (WORLD_SIZE - 40);
+      const clusterSize = 8 + Math.floor(Math.random() * 8);
+      for (let b = 0; b < clusterSize && kelpIdx < KELP_COUNT; b++) {
+        const bx = cx + (Math.random() - 0.5) * 4.5;
+        const bz = cz + (Math.random() - 0.5) * 4.5;
+        const by = getTerrainHeight(bx, bz);
+        const sc = 0.55 + Math.random() * 1.15;
+        dummy.position.set(bx, by - 0.08, bz);
+        dummy.rotation.set((Math.random() - 0.5) * 0.15, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.15);
+        dummy.scale.set(sc, sc * (0.75 + Math.random() * 0.6), sc);
+        dummy.updateMatrix();
+        kelpSystem.mesh.setMatrixAt(kelpIdx, dummy.matrix);
+        kelpSystem.baseMatrices[kelpIdx] = dummy.matrix.clone();
+        kelpSystem.positions[kelpIdx] = new THREE.Vector3(bx, by, bz);
+        kelpSystem.scales[kelpIdx] = sc;
+        kelpSystem.phases[kelpIdx] = Math.random() * 6.28;
+        kelpIdx++;
+      }
+    }
+    kelpSystem.mesh.count = kelpIdx;
+
+    const branchGeo = new THREE.CylinderGeometry(0.08, 0.22, 1.8, 6);
+    branchGeo.translate(0, 0.9, 0);
+    const branchMat = new THREE.MeshStandardMaterial({ color: 0xff7b6b, roughness: 0.65, metalness: 0.05 });
+    const CORAL_COUNT = 1600;
+    const coralSystem = createCulledInstances(branchGeo, branchMat, CORAL_COUNT);
+    const coralPalette = [0xff7b6b, 0xffa654, 0xd86bff, 0x4be3c1, 0xff5c8a];
+    const tmpColor = new THREE.Color();
+
+    let cIdx = 0;
+    for (let cl = 0; cl < 220 && cIdx < CORAL_COUNT; cl++) {
+      const x = (Math.random() - 0.5) * (WORLD_SIZE - 35);
+      const z = (Math.random() - 0.5) * (WORLD_SIZE - 35);
+      const colHex = coralPalette[cl % coralPalette.length];
+      tmpColor.setHex(colHex);
+      const limbs = 5 + Math.floor(Math.random() * 5);
+      for (let l = 0; l < limbs && cIdx < CORAL_COUNT; l++) {
+        const lx = x + (Math.random() - 0.5) * 2.2;
+        const lz = z + (Math.random() - 0.5) * 2.2;
+        const ly = getTerrainHeight(lx, lz);
+        const s = 0.55 + Math.random() * 1.1;
+        dummy.position.set(lx, ly - 0.06, lz);
+        dummy.rotation.set((Math.random() - 0.5) * 0.65, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.65);
+        dummy.scale.set(s, s * (0.7 + Math.random() * 0.8), s);
+        dummy.updateMatrix();
+        coralSystem.mesh.setMatrixAt(cIdx, dummy.matrix);
+        coralSystem.mesh.setColorAt(cIdx, tmpColor);
+        coralSystem.baseMatrices[cIdx] = dummy.matrix.clone();
+        coralSystem.positions[cIdx] = new THREE.Vector3(lx, ly, lz);
+        coralSystem.scales[cIdx] = s;
+        cIdx++;
+      }
+    }
+    coralSystem.mesh.count = cIdx;
+    if (coralSystem.mesh.instanceColor) coralSystem.mesh.instanceColor.needsUpdate = true;
+
+    const brainGeo = new THREE.IcosahedronGeometry(0.95, 2);
+    const brainMat = new THREE.MeshStandardMaterial({ color: 0xe29d52, roughness: 0.72, metalness: 0.04 });
+    const BRAIN_COUNT = 1200;
+    const brainSystem = createCulledInstances(brainGeo, brainMat, BRAIN_COUNT);
+    const spongePalette = [0xf2b84b, 0x38d9c0, 0xe86f8c, 0x8d82ff, 0x7be05b];
+
+    for (let i = 0; i < BRAIN_COUNT; i++) {
+      const x = (Math.random() - 0.5) * (WORLD_SIZE - 35);
+      const z = (Math.random() - 0.5) * (WORLD_SIZE - 35);
+      const y = getTerrainHeight(x, z);
+      const s = 0.45 + Math.random() * 1.25;
+      dummy.position.set(x, y + s * 0.25, z);
+      dummy.rotation.set(Math.random() * 0.4, Math.random() * Math.PI * 2, Math.random() * 0.4);
+      dummy.scale.set(s * (0.9 + Math.random() * 0.3), s * (0.65 + Math.random() * 0.45), s * (0.9 + Math.random() * 0.3));
+      dummy.updateMatrix();
+      brainSystem.mesh.setMatrixAt(i, dummy.matrix);
+      tmpColor.setHex(spongePalette[i % spongePalette.length]);
+      brainSystem.mesh.setColorAt(i, tmpColor);
+      brainSystem.baseMatrices[i] = dummy.matrix.clone();
+      brainSystem.positions[i] = new THREE.Vector3(x, y, z);
+      brainSystem.scales[i] = s;
+    }
+    if (brainSystem.mesh.instanceColor) brainSystem.mesh.instanceColor.needsUpdate = true;
+
+    const rockGeo = new THREE.DodecahedronGeometry(1.7, 1);
+    const rPos = rockGeo.attributes.position;
+    for (let i = 0; i < rPos.count; i++) {
+      const vx = rPos.getX(i);
+      const vy = rPos.getY(i);
+      const vz = rPos.getZ(i);
+      const n = 0.72 + 0.48 * hash2(vx * 13.1 + vy * 7.7, vz * 19.3);
+      rPos.setXYZ(i, vx * n, vy * n * 0.75, vz * n);
+    }
+    rockGeo.computeVertexNormals();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x16242e, roughness: 0.88, metalness: 0.08 });
+    const ROCK_COUNT = 750;
+    const rockSystem = createCulledInstances(rockGeo, rockMat, ROCK_COUNT);
+    const rockColliders = [];
+
+    for (let i = 0; i < ROCK_COUNT; i++) {
+      const x = (Math.random() - 0.5) * (WORLD_SIZE - 30);
+      const z = (Math.random() - 0.5) * (WORLD_SIZE - 30);
+      const y = getTerrainHeight(x, z);
+      const s = 0.6 + Math.random() * 2.2;
+      dummy.position.set(x, y + s * 0.35, z);
+      dummy.rotation.set(Math.random() * 0.5, Math.random() * Math.PI * 2, Math.random() * 0.5);
+      dummy.scale.set(s, s * (0.7 + Math.random() * 0.6), s);
+      dummy.updateMatrix();
+      rockSystem.mesh.setMatrixAt(i, dummy.matrix);
+      rockSystem.baseMatrices[i] = dummy.matrix.clone();
+      rockSystem.positions[i] = new THREE.Vector3(x, y, z);
+      rockSystem.scales[i] = s;
+      if (s > 1.35) {
+        rockColliders.push({ x, z, radius: s * 1.35, topY: y + s * 1.45 });
+      }
+    }
+
+    const ventConeGeo = new THREE.CylinderGeometry(1.1, 3.6, 5.2, 10);
+    const ventConeMat = new THREE.MeshStandardMaterial({
+      color: 0x231b18,
+      emissive: 0xff5a14,
+      emissiveIntensity: 0.65,
+      roughness: 0.9
+    });
+
+    // Ecological Zonation: Hard-to-soft rubble apron (broken coral/shell hash) & epiphytic coralline growth
+    const rubbleGeo = new THREE.BoxGeometry(0.36, 0.14, 0.28);
+    const rubbleMat = new THREE.MeshStandardMaterial({ color: 0xb8a692, roughness: 0.82, metalness: 0.04 });
+    const RUBBLE_COUNT = 1400;
+    const rubbleInst = new THREE.InstancedMesh(rubbleGeo, rubbleMat, RUBBLE_COUNT);
+    rubbleInst.castShadow = false;
+    rubbleInst.receiveShadow = true;
+    rubbleInst.frustumCulled = false;
+    const rubblePalette = [0xc9b49c, 0xd98a7e, 0x8e9ca3, 0xe3b887];
+    let rIdx = 0;
+    for (let i = 0; i < rockColliders.length && rIdx < RUBBLE_COUNT; i++) {
+      const rc = rockColliders[i];
+      const pieces = 2 + Math.min(4, Math.floor(rc.radius));
+      for (let k = 0; k < pieces && rIdx < RUBBLE_COUNT; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = rc.radius * (0.85 + Math.random() * 1.15);
+        const rx = rc.x + Math.cos(ang) * dist;
+        const rz = rc.z + Math.sin(ang) * dist;
+        const ry = getTerrainHeight(rx, rz);
+        dummy.position.set(rx, ry + 0.05, rz);
+        dummy.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.4);
+        const s = 0.65 + Math.random() * 1.15;
+        dummy.scale.set(s, s * 0.7, s);
+        dummy.updateMatrix();
+        rubbleInst.setMatrixAt(rIdx, dummy.matrix);
+        tmpColor.setHex(rubblePalette[rIdx % rubblePalette.length]);
+        rubbleInst.setColorAt(rIdx, tmpColor);
+        rIdx++;
+      }
+    }
+    rubbleInst.count = rIdx;
+    if (rubbleInst.instanceColor) rubbleInst.instanceColor.needsUpdate = true;
+    scene.add(rubbleInst);
+
+    // Epiphytic crusty pink coralline algae & tubeworm clusters on rock outcrops
+    const epiphyticGeo = new THREE.TorusGeometry(0.22, 0.06, 6, 12);
+    epiphyticGeo.rotateX(Math.PI * 0.5);
+    const epiphyticMat = new THREE.MeshStandardMaterial({ color: 0xe37da3, roughness: 0.7, metalness: 0.02 });
+    const EPI_COUNT = 480;
+    const epiInst = new THREE.InstancedMesh(epiphyticGeo, epiphyticMat, EPI_COUNT);
+    epiInst.frustumCulled = false;
+    let eIdx = 0;
+    for (let i = 0; i < rockColliders.length && eIdx < EPI_COUNT; i++) {
+      const rc = rockColliders[i];
+      for (let k = 0; k < 2 && eIdx < EPI_COUNT; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = rc.radius * 0.72;
+        const ex = rc.x + Math.cos(ang) * rad;
+        const ez = rc.z + Math.sin(ang) * rad;
+        const ey = getTerrainHeight(ex, ez) + 0.32;
+        dummy.position.set(ex, ey, ez);
+        dummy.rotation.set((Math.random() - 0.5) * 0.6, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.6);
+        const s = 0.5 + Math.random() * 0.9;
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        epiInst.setMatrixAt(eIdx, dummy.matrix);
+        eIdx++;
+      }
+    }
+    epiInst.count = eIdx;
+    scene.add(epiInst);
+
+    for (const v of VENTS) {
+      const chimney = new THREE.Mesh(ventConeGeo, ventConeMat);
+      chimney.position.set(v.x, v.y + 2.2, v.z);
+      chimney.castShadow = true;
+      chimney.receiveShadow = true;
+      scene.add(chimney);
+
+      const emberLight = new THREE.PointLight(0xff7722, 4.5, 28, 1.6);
+      emberLight.position.set(v.x, v.y + 5.2, v.z);
+      scene.add(emberLight);
+    }
+
+    // =========================================================================
+    // 6. MARINE SNOW, RISING MICRO-BUBBLES, SAND PUFFS & VENT SMOKE PARTICLES
+    // =========================================================================
+    const SNOW_COUNT = 2200;
+    const snowPositions = new Float32Array(SNOW_COUNT * 3);
+    const snowSeeds = new Float32Array(SNOW_COUNT);
+    for (let i = 0; i < SNOW_COUNT; i++) {
+      snowPositions[i * 3] = (Math.random() - 0.5) * 140;
+      snowPositions[i * 3 + 1] = Math.random() * 42;
+      snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 140;
+      snowSeeds[i] = Math.random() * Math.PI * 2;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+    const snowMat = new THREE.PointsMaterial({
+      color: 0xa8ecff,
+      size: 0.16,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false
+    });
+    const snowPoints = new THREE.Points(snowGeo, snowMat);
+    scene.add(snowPoints);
+
+    const BUBBLE_COUNT = 450;
+    const bubblePositions = new Float32Array(BUBBLE_COUNT * 3);
+    for (let i = 0; i < BUBBLE_COUNT; i++) {
+      bubblePositions[i * 3] = (Math.random() - 0.5) * 120;
+      bubblePositions[i * 3 + 1] = Math.random() * 35;
+      bubblePositions[i * 3 + 2] = (Math.random() - 0.5) * 120;
+    }
+    const bubbleGeo = new THREE.BufferGeometry();
+    bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+    const bubbleMat = new THREE.PointsMaterial({
+      color: 0xd9fbff,
+      size: 0.24,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false
+    });
+    const bubblePoints = new THREE.Points(bubbleGeo, bubbleMat);
+    scene.add(bubblePoints);
+
+    const PUFF_COUNT = 280;
+    const puffs = [];
+    const puffGeo = new THREE.IcosahedronGeometry(0.24, 1);
+    const puffMat = new THREE.MeshBasicMaterial({
+      color: 0x9ab8be,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
+    });
+    const puffInst = new THREE.InstancedMesh(puffGeo, puffMat, PUFF_COUNT);
+    puffInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    puffInst.frustumCulled = false;
+    scene.add(puffInst);
+
+    for (let i = 0; i < PUFF_COUNT; i++) {
+      puffs.push({
+        active: false,
+        pos: new THREE.Vector3(0, -500, 0),
+        vel: new THREE.Vector3(),
+        age: 0,
+        maxAge: 1.0,
+        scale: 1.0
+      });
+      dummy.position.set(0, -500, 0);
+      dummy.scale.set(0.001, 0.001, 0.001);
+      dummy.updateMatrix();
+      puffInst.setMatrixAt(i, dummy.matrix);
+    }
+
+    let puffCursor = 0;
+    function spawnPuff(x, y, z, vx = 0, vy = 0.8, vz = 0, scale = 1.0, maxAge = 0.9) {
+      const p = puffs[puffCursor];
+      puffCursor = (puffCursor + 1) % PUFF_COUNT;
+      p.active = true;
+      p.pos.set(x, y, z);
+      p.vel.set(vx, vy, vz);
+      p.age = 0;
+      p.maxAge = maxAge;
+      p.scale = scale;
+    }
+
+    // =========================================================================
+    // 7. PROCEDURAL SEA SPIDER (PYCNOGONIDA) RIG & ORGAN SHADER
+    // =========================================================================
+    function createSeaSpiderModel(initialLegCount = 8, accentHue = 0.52) {
+      const root = new THREE.Group();
+
+      const organUniforms = {
+        uTime: sharedUniforms.uTime,
+        uFill: { value: 0.25 },
+        uPulse: { value: 0.0 },
+        uFluidColor: { value: new THREE.Color().setHSL(accentHue, 0.95, 0.58) },
+        uHotColor: { value: new THREE.Color(0xb8ff66) },
+        uOpacity: { value: 0.88 }
+      };
+
+      const exoskeletonMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color().setHSL((accentHue + 0.06) % 1.0, 0.52, 0.30),
+        roughness: 0.28,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.9,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.2,
+        side: THREE.DoubleSide
+      });
+
+      const organTubeMat = new THREE.ShaderMaterial({
+        uniforms: organUniforms,
+        transparent: true,
+        depthWrite: false,
+        uniformsNeedUpdate: true,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormalView = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uFill;
+          uniform float uPulse;
+          uniform vec3 uFluidColor;
+          uniform vec3 uHotColor;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+
+          void main() {
+            float wave = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * (6.0 + uPulse * 10.0));
+            float travelWave = smoothstep(0.2, 0.95, sin(vUv.y * 9.0 - uTime * 8.5));
+            float filledMask = smoothstep(uFill + 0.14, max(0.0, uFill - 0.08), vUv.y);
+            float coreGlow = pow(abs(dot(vNormalView, vViewDir)), 0.7);
+            vec3 col = mix(uFluidColor, uHotColor, clamp(wave * 0.55 + uPulse * 0.5, 0.0, 1.0));
+            float intensity = (0.28 + 0.72 * filledMask) * (0.65 + 0.35 * travelWave) * (0.6 + 0.5 * coreGlow);
+            gl_FragColor = vec4(col * intensity * (1.0 + uPulse * 0.65), uOpacity * (0.25 + 0.75 * filledMask));
+          }
+        `
+      });
+
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const trunkGroup = new THREE.Group();
+      bodyGroup.add(trunkGroup);
+
+      const segCount = 4;
+      for (let i = 0; i < segCount; i++) {
+        const segGeo = new THREE.CylinderGeometry(0.22, 0.24, 0.44, 14);
+        segGeo.rotateX(Math.PI / 2);
+        const segMesh = new THREE.Mesh(segGeo, exoskeletonMat);
+        segMesh.position.z = -0.35 + i * 0.38;
+        segMesh.castShadow = true;
+        trunkGroup.add(segMesh);
+
+        const gutGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.42, 10);
+        gutGeo.rotateX(Math.PI / 2);
+        const gutMesh = new THREE.Mesh(gutGeo, organTubeMat);
+        gutMesh.position.z = -0.35 + i * 0.38;
+        trunkGroup.add(gutMesh);
+      }
+
+      const abdGeo = new THREE.ConeGeometry(0.14, 0.52, 10);
+      abdGeo.rotateX(-Math.PI / 2 - 0.25);
+      const abdMesh = new THREE.Mesh(abdGeo, exoskeletonMat);
+      abdMesh.position.set(0, 0.05, -0.72);
+      trunkGroup.add(abdMesh);
+
+      const tubercleGroup = new THREE.Group();
+      tubercleGroup.position.set(0, 0.25, 0.46);
+      trunkGroup.add(tubercleGroup);
+
+      const tubercleGeo = new THREE.CylinderGeometry(0.09, 0.14, 0.2, 10);
+      const tubercleMesh = new THREE.Mesh(tubercleGeo, exoskeletonMat);
+      tubercleGroup.add(tubercleMesh);
+
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: 0xff3b5c,
+        emissive: 0xff2244,
+        emissiveIntensity: 0.9,
+        roughness: 0.1,
+        metalness: 0.8
+      });
+      const eyeOffsets = [
+        [-0.06, 0.07, 0.07],
+        [0.06, 0.07, 0.07],
+        [-0.06, 0.04, -0.07],
+        [0.06, 0.04, -0.07]
+      ];
+      for (const [ex, ey, ez] of eyeOffsets) {
+        const eyeGeo = new THREE.SphereGeometry(0.036, 8, 8);
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(ex, ey, ez);
+        tubercleGroup.add(eye);
+      }
+
+      // Barbed chelifores flanking proboscis
+      const cheliforesGroup = new THREE.Group();
+      cheliforesGroup.position.set(0, 0.04, 0.54);
+      trunkGroup.add(cheliforesGroup);
+      for (const side of [-1, 1]) {
+        const chelaArm = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, 0.56, 8), exoskeletonMat);
+        chelaArm.rotation.x = Math.PI * 0.42;
+        chelaArm.rotation.y = side * -0.22;
+        chelaArm.position.set(side * 0.14, -0.02, 0.24);
+        cheliforesGroup.add(chelaArm);
+
+        const barb = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.2, 6), exoskeletonMat);
+        barb.rotation.x = Math.PI * 0.65;
+        barb.rotation.y = side * -0.45;
+        barb.position.set(side * 0.18, -0.08, 0.52);
+        cheliforesGroup.add(barb);
+      }
+
+      const proboscisPivot = new THREE.Group();
+      proboscisPivot.position.set(0, -0.02, 0.62);
+      proboscisPivot.rotation.x = 0.26;
+      trunkGroup.add(proboscisPivot);
+
+      const proboscisShaftGeo = new THREE.CylinderGeometry(0.11, 0.17, 0.92, 14);
+      proboscisShaftGeo.rotateX(Math.PI / 2);
+      proboscisShaftGeo.translate(0, 0, 0.46);
+      const proboscisShaft = new THREE.Mesh(proboscisShaftGeo, exoskeletonMat);
+      proboscisShaft.castShadow = true;
+      proboscisPivot.add(proboscisShaft);
+
+      const siphonTubeGeo = new THREE.CylinderGeometry(0.055, 0.075, 0.9, 10);
+      siphonTubeGeo.rotateX(Math.PI / 2);
+      siphonTubeGeo.translate(0, 0, 0.45);
+      const siphonTube = new THREE.Mesh(siphonTubeGeo, organTubeMat);
+      proboscisPivot.add(siphonTube);
+
+      const lips = [];
+      for (let l = 0; l < 3; l++) {
+        const ang = (l / 3) * Math.PI * 2 + Math.PI / 6;
+        const lipGeo = new THREE.ConeGeometry(0.055, 0.24, 8);
+        lipGeo.rotateX(Math.PI / 2);
+        const lip = new THREE.Mesh(lipGeo, exoskeletonMat);
+        lip.position.set(Math.cos(ang) * 0.065, Math.sin(ang) * 0.065, 0.96);
+        lip.rotation.z = ang;
+        proboscisPivot.add(lip);
+        lips.push({ mesh: lip, baseAngle: ang });
+      }
+
+      const beamGeo = new THREE.CylinderGeometry(0.045, 0.045, 1.0, 8, 1, true);
+      beamGeo.rotateX(Math.PI / 2);
+      beamGeo.translate(0, 0, 0.5);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0x6bffb3,
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const siphonBeam = new THREE.Mesh(beamGeo, beamMat);
+      siphonBeam.visible = false;
+      proboscisPivot.add(siphonBeam);
+
+      const legsContainer = new THREE.Group();
+      bodyGroup.add(legsContainer);
+
+      const legs = [];
+
+      function buildLegs(numLegs) {
+        while (legsContainer.children.length > 0) {
+          legsContainer.remove(legsContainer.children[0]);
+        }
+        legs.length = 0;
+
+        const pairs = Math.floor(numLegs / 2);
+        for (let p = 0; p < pairs; p++) {
+          const zFrac = pairs === 1 ? 0 : (p / (pairs - 1)) * 2 - 1;
+          const zAnchor = -zFrac * 0.46;
+
+          for (const side of [-1, 1]) {
+            const legIndex = legs.length;
+            const coxaPivot = new THREE.Group();
+            coxaPivot.position.set(side * 0.22, 0.0, zAnchor);
+            legsContainer.add(coxaPivot);
+
+            const coxaGeo = new THREE.CylinderGeometry(0.075, 0.09, 0.36, 10);
+            coxaGeo.rotateZ(-side * Math.PI / 2);
+            coxaGeo.translate(side * 0.18, 0, 0);
+            const coxaMesh = new THREE.Mesh(coxaGeo, exoskeletonMat);
+            coxaMesh.castShadow = true;
+            coxaPivot.add(coxaMesh);
+
+            const femurPivot = new THREE.Group();
+            femurPivot.position.set(side * 0.36, 0, 0);
+            coxaPivot.add(femurPivot);
+
+            const femurLen = 1.25;
+            const femurGeo = new THREE.CylinderGeometry(0.062, 0.078, femurLen, 10);
+            femurGeo.rotateZ(-side * Math.PI / 2);
+            femurGeo.translate(side * femurLen * 0.5, 0, 0);
+            const femurMesh = new THREE.Mesh(femurGeo, exoskeletonMat);
+            femurMesh.castShadow = true;
+            femurPivot.add(femurMesh);
+
+            const femurOrganGeo = new THREE.CylinderGeometry(0.036, 0.044, femurLen * 0.94, 8);
+            femurOrganGeo.rotateZ(-side * Math.PI / 2);
+            femurOrganGeo.translate(side * femurLen * 0.5, 0, 0);
+            const femurOrgan = new THREE.Mesh(femurOrganGeo, organTubeMat);
+            femurPivot.add(femurOrgan);
+
+            const tibiaPivot = new THREE.Group();
+            tibiaPivot.position.set(side * femurLen, 0, 0);
+            femurPivot.add(tibiaPivot);
+
+            const tibiaLen = 1.45;
+            const tibiaGeo = new THREE.CylinderGeometry(0.044, 0.06, tibiaLen, 10);
+            tibiaGeo.rotateZ(-side * Math.PI / 2);
+            tibiaGeo.translate(side * tibiaLen * 0.5, 0, 0);
+            const tibiaMesh = new THREE.Mesh(tibiaGeo, exoskeletonMat);
+            tibiaMesh.castShadow = true;
+            tibiaPivot.add(tibiaMesh);
+
+            const tibiaOrganGeo = new THREE.CylinderGeometry(0.024, 0.034, tibiaLen * 0.88, 8);
+            tibiaOrganGeo.rotateZ(-side * Math.PI / 2);
+            tibiaOrganGeo.translate(side * tibiaLen * 0.45, 0, 0);
+            const tibiaOrgan = new THREE.Mesh(tibiaOrganGeo, organTubeMat);
+            tibiaPivot.add(tibiaOrgan);
+
+            const tarsusPivot = new THREE.Group();
+            tibiaPivot.add(tarsusPivot);
+            tarsusPivot.position.set(side * tibiaLen, 0, 0);
+
+            const clawGeo = new THREE.ConeGeometry(0.045, 0.42, 8);
+            clawGeo.rotateZ(-side * (Math.PI * 0.78));
+            clawGeo.translate(side * 0.14, -0.16, 0);
+            const clawMesh = new THREE.Mesh(clawGeo, exoskeletonMat);
+            tarsusPivot.add(clawMesh);
+
+            const gaitGroup = (p + (side > 0 ? 1 : 0)) % 2;
+            const phaseOffset = gaitGroup * Math.PI + (p * 0.45);
+
+            legs.push({
+              index: legIndex,
+              side,
+              zAnchor,
+              femurLen,
+              tibiaLen,
+              coxaPivot,
+              femurPivot,
+              tibiaPivot,
+              tarsusPivot,
+              severed: false,
+              phaseOffset,
+              footWorld: new THREE.Vector3(),
+              stepStart: new THREE.Vector3(),
+              stepTarget: new THREE.Vector3(),
+              stepProgress: 1.0,
+              stepping: false
+            });
+          }
+        }
+      }
+
+      buildLegs(initialLegCount);
+
+      return {
+        root,
+        bodyGroup,
+        trunkGroup,
+        proboscisPivot,
+        lips,
+        siphonBeam,
+        beamMat,
+        exoskeletonMat,
+        organTubeMat,
+        organUniforms,
+        legs,
+        buildLegs,
+        legCount: initialLegCount
+      };
+    }
+
+    // =========================================================================
+    // 8. PROCEDURAL IK SOLVER FOR MULTI-JOINTED PYCNOGONIDA LEGS
+    // =========================================================================
+    function solveLegIK(leg, spiderPos, spiderYaw, legSpanScale, footPos) {
+      const dx = footPos.x - spiderPos.x;
+      const dy = footPos.y - spiderPos.y;
+      const dz = footPos.z - spiderPos.z;
+
+      const cosY = Math.cos(-spiderYaw);
+      const sinY = Math.sin(-spiderYaw);
+      const lx = dx * cosY - dz * sinY;
+      const lz = dx * sinY + dz * cosY;
+      const ly = dy;
+
+      const side = leg.side;
+      const coxaX = side * 0.22 * legSpanScale;
+      const coxaZ = leg.zAnchor * legSpanScale;
+
+      const relX = lx - coxaX;
+      const relZ = lz - coxaZ;
+      const yawAngle = Math.atan2(relZ, relX * side);
+      leg.coxaPivot.rotation.y = -side * yawAngle * 0.65;
+
+      const reachXZ = Math.max(0.15, Math.hypot(relX, relZ) - 0.36 * legSpanScale);
+      const reachY = ly;
+      const L1 = leg.femurLen * legSpanScale;
+      const L2 = leg.tibiaLen * legSpanScale;
+
+      const dist = THREE.MathUtils.clamp(Math.hypot(reachXZ, reachY), 0.15, (L1 + L2) * 0.992);
+
+      const cosKnee = THREE.MathUtils.clamp((L1 * L1 + L2 * L2 - dist * dist) / (2 * L1 * L2), -1, 1);
+      const kneeAngle = Math.acos(cosKnee);
+
+      const cosFemurOffset = THREE.MathUtils.clamp((L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist), -1, 1);
+      const femurOffset = Math.acos(cosFemurOffset);
+      const targetElev = Math.atan2(reachY, reachXZ);
+
+      const femurPitch = targetElev + femurOffset * 0.85;
+      const tibiaPitch = -(Math.PI - kneeAngle);
+
+      leg.femurPivot.rotation.z = side * (femurPitch - 0.22);
+      leg.tibiaPivot.rotation.z = side * tibiaPitch;
+      leg.tarsusPivot.rotation.z = side * -0.35;
+    }
+
+    // =========================================================================
+    // 9. ECOSYSTEM ENTITIES: ANEMONES, TUBE SPONGES, SEA CUCUMBERS & AI SPIDERS
+    // =========================================================================
+    const preyList = [];
+    const rivalList = [];
+    const bioOrbs = [];
+    const orbGeo = new THREE.SphereGeometry(0.24, 10, 10);
+    const orbMat = new THREE.MeshBasicMaterial({ color: 0x58ff9c });
+    for (let i = 0; i < 65; i++) {
+      const ox = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+      const oz = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+      const oy = getTerrainHeight(ox, oz) + 0.45;
+      const mesh = new THREE.Mesh(orbGeo, orbMat);
+      mesh.position.set(ox, oy, oz);
+      scene.add(mesh);
+      bioOrbs.push({ mesh, pos: new THREE.Vector3(ox, oy, oz), value: 8, phase: Math.random() * 6.28 });
+    }
+
+    const anemoneMat = new THREE.MeshStandardMaterial({
+      color: 0x24f0cf,
+      emissive: 0x0ea896,
+      emissiveIntensity: 0.75,
+      roughness: 0.35
+    });
+    const spongeTubeMat = new THREE.MeshStandardMaterial({
+      color: 0xff8c42,
+      emissive: 0x662200,
+      emissiveIntensity: 0.25,
+      roughness: 0.65
+    });
+    const cucumberMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3a6e,
+      roughness: 0.58,
+      metalness: 0.08
+    });
+
+    function createPreyEntity(kind, x, z) {
+      const y = getTerrainHeight(x, z);
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+
+      let radius = 0.8;
+      let biomass = 16;
+      let speed = 0;
+
+      if (kind === 'anemone') {
+        radius = 0.95;
+        biomass = 18;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 0.45, 10), anemoneMat);
+        base.position.y = 0.22;
+        group.add(base);
+        for (let t = 0; t < 12; t++) {
+          const a = (t / 12) * Math.PI * 2;
+          const tent = new THREE.Mesh(new THREE.ConeGeometry(0.11, 1.15, 6), anemoneMat);
+          tent.position.set(Math.cos(a) * 0.42, 0.85, Math.sin(a) * 0.42);
+          tent.rotation.z = -Math.cos(a) * 0.35;
+          tent.rotation.x = Math.sin(a) * 0.35;
+          group.add(tent);
+        }
+      } else if (kind === 'sponge') {
+        radius = 1.05;
+        biomass = 24;
+        for (let s = 0; s < 4; s++) {
+          const ang = (s / 4) * Math.PI * 2;
+          const h = 1.1 + (s % 2) * 0.55;
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.32, h, 10, 1, true), spongeTubeMat);
+          tube.position.set(Math.cos(ang) * 0.32, h * 0.5, Math.sin(ang) * 0.32);
+          group.add(tube);
+        }
+      } else {
+        radius = 0.9;
+        biomass = 20;
+        speed = 1.15;
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.1, 6, 10), cucumberMat);
+        body.rotation.z = Math.PI / 2;
+        body.position.y = 0.34;
+        group.add(body);
+      }
+
+      scene.add(group);
+      return {
+        kind,
+        group,
+        pos: new THREE.Vector3(x, y, z),
+        vel: new THREE.Vector3(),
+        yaw: Math.random() * Math.PI * 2,
+        radius,
+        biomass,
+        maxBiomass: biomass,
+        speed,
+        retractFactor: 0.0,
+        stunTimer: 0.0,
+        aiTimer: Math.random() * 4.0
+      };
+    }
+
+    const symbiontGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const symbiontMat = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x382800, roughness: 0.45 });
+    const symbionts = [];
+
+    for (let i = 0; i < 95; i++) {
+      const kinds = ['anemone', 'sponge', 'cucumber'];
+      const kind = kinds[i % kinds.length];
+      let x = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+      let z = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+      if (kind === 'cucumber') {
+        // Prefer lower sand troughs/fissures
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const tx = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+          const tz = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+          if (getTerrainHeight(tx, tz) < -1.5) {
+            x = tx;
+            z = tz;
+            break;
+          }
+        }
+      }
+      const preyObj = createPreyEntity(kind, x, z);
+      preyList.push(preyObj);
+
+      if (kind === 'anemone' || kind === 'sponge') {
+        const sMesh = new THREE.Mesh(symbiontGeo, symbiontMat);
+        sMesh.position.set(x + 0.35, preyObj.pos.y + 0.16, z + 0.25);
+        scene.add(sMesh);
+        symbionts.push({ mesh: sMesh, host: preyObj, phase: Math.random() * Math.PI * 2 });
+      }
+    }
+
+    const RIVAL_NAMES = [
+      'Colossendeis-Rex', 'Nymphon-Abyss', 'Achelia-Drift', 'Callipallene',
+      'Endeids-Viper', 'Pallenopsis', 'Austrodecus', 'Tanystylum',
+      'Anoplodactylus', 'Ammothea-IX', 'Benthic-Fang', 'Vent-Walker',
+      'Pycnogon-Prime', 'Bathynymphon', 'Chasm-Crawler'
+    ];
+
+    function createRivalSpider(index) {
+      const isGiant = index < 2;
+      const legCount = isGiant ? 10 : (Math.random() > 0.7 ? 10 : 8);
+      const hue = (0.05 + index * 0.085) % 1.0;
+      const model = createSeaSpiderModel(legCount, hue);
+
+      const x = (Math.random() - 0.5) * (WORLD_SIZE - 50);
+      const z = (Math.random() - 0.5) * (WORLD_SIZE - 50);
+      const y = getTerrainHeight(x, z) + 1.1;
+
+      model.root.position.set(x, y, z);
+      scene.add(model.root);
+
+      const biomass = isGiant ? 145 + Math.random() * 55 : 22 + Math.random() * 65;
+      const spanScale = isGiant ? 2.15 : 0.75 + (biomass / 100) * 1.1;
+
+      const rival = {
+        id: 'rival_' + index + '_' + Math.floor(Math.random() * 9999),
+        name: RIVAL_NAMES[index % RIVAL_NAMES.length],
+        model,
+        pos: new THREE.Vector3(x, y, z),
+        vel: new THREE.Vector3(),
+        yaw: Math.random() * Math.PI * 2,
+        targetYaw: Math.random() * Math.PI * 2,
+        biomass,
+        hp: 100,
+        spanScale,
+        stepClock: Math.random() * 10,
+        aiTimer: Math.random() * 2.5,
+        siphoningTarget: null,
+        siphoningRival: null,
+        stunTimer: 0
+      };
+
+      for (const leg of model.legs) {
+        const ang = rival.yaw + (leg.side > 0 ? 1.1 : -1.1) + leg.zAnchor * 0.7;
+        const fx = rival.pos.x + Math.cos(ang) * 1.5 * spanScale;
+        const fz = rival.pos.z + Math.sin(ang) * 1.5 * spanScale;
+        leg.footWorld.set(fx, getTerrainHeight(fx, fz), fz);
+        leg.stepTarget.copy(leg.footWorld);
+      }
+
+      return rival;
+    }
+
+    for (let i = 0; i < 15; i++) {
+      rivalList.push(createRivalSpider(i));
+    }
+
+    // =========================================================================
+    // 10. PLAYER STATE, EVOLUTION MUTATIONS & INPUT HANDLING
+    // =========================================================================
+    const playerModel = createSeaSpiderModel(8, 0.52);
+    playerModel.root.visible = false;
+    scene.add(playerModel.root);
+
+    const EVOLUTIONS = [
+      {
+        id: 'extra_legs',
+        title: 'Extra Leg Pair (10 → 12 Legs)',
+        desc: '+2 walking legs, +35% max organ capacity & steadier seabed footing.'
+      },
+      {
+        id: 'giantism',
+        title: 'Deep-Sea Giantism (Colossendeis)',
+        desc: '+32% leg span reach & +40% faster proboscis biomass siphoning.'
+      },
+      {
+        id: 'symbiosis',
+        title: 'Chemosynthetic Symbiosis',
+        desc: 'Absorb glowing energy passively near hydrothermal vents.'
+      },
+      {
+        id: 'venom',
+        title: 'Paralytic Saliva',
+        desc: 'Proboscis latch slows prey & rivals by 70% while draining.'
+      }
+    ];
+
+    const player = {
+      name: 'Pycnogon-01',
+      alive: false,
+      pos: new THREE.Vector3(0, 2, 0),
+      vel: new THREE.Vector3(),
+      yaw: 0,
+      biomass: 20,
+      maxBiomass: 100,
+      level: 1,
+      nextEvoAt: 30,
+      autoPilot: false,
+      hp: 100,
+      maxHp: 100,
+      stamina: 100,
+      maxStamina: 100,
+      spanScale: 1.0,
+      legCount: 8,
+      stepClock: 0,
+      burrowed: false,
+      burrowBlend: 0.0,
+      umbrellaCooldown: 0,
+      siphonPulse: 0.0,
+      siphonedByRival: null,
+      mutations: new Set(),
+      pendingChoices: []
+    };
+
+    function resetPlayerLegsFootprints() {
+      for (const leg of playerModel.legs) {
+        const localAng = (leg.side > 0 ? 1.15 : -1.15) + leg.zAnchor * 0.65;
+        const worldAng = player.yaw + localAng;
+        const reach = 1.65 * player.spanScale;
+        const fx = player.pos.x + Math.cos(worldAng) * reach;
+        const fz = player.pos.z + Math.sin(worldAng) * reach;
+        leg.footWorld.set(fx, getTerrainHeight(fx, fz), fz);
+        leg.stepTarget.copy(leg.footWorld);
+        leg.stepStart.copy(leg.footWorld);
+        leg.stepProgress = 1.0;
+        leg.stepping = false;
+        leg.severed = false;
+        leg.femurPivot.visible = true;
+        leg.tibiaPivot.visible = true;
+        leg.tarsusPivot.visible = true;
+      }
+    }
+
+    let toastTimerId = null;
+    function showToast(msg, duration = 2400) {
+      const el = document.getElementById('status-toast');
+      el.textContent = msg;
+      el.classList.add('visible');
+      clearTimeout(toastTimerId);
+      toastTimerId = setTimeout(() => el.classList.remove('visible'), duration);
+    }
+
+    function offerEvolutions() {
+      const pool = EVOLUTIONS.filter((e) => {
+        if (e.id === 'extra_legs' && player.legCount >= 12) return false;
+        if (e.id === 'symbiosis' && player.mutations.has('symbiosis')) return false;
+        if (e.id === 'venom' && player.mutations.has('venom')) return false;
+        return true;
+      });
+      if (pool.length === 0) return;
+
+      const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 3);
+      player.pendingChoices = shuffled;
+
+      const panel = document.getElementById('evo-panel');
+      panel.innerHTML = '';
+      shuffled.forEach((opt, idx) => {
+        const card = document.createElement('div');
+        card.className = 'evo-card glass';
+        card.innerHTML = `
+          <div class="evo-key">PRESS ${idx + 1}</div>
+          <div class="evo-title">${opt.title}</div>
+          <div class="evo-desc">${opt.desc}</div>
+        `;
+        card.addEventListener('click', () => applyMutation(idx));
+        panel.appendChild(card);
+      });
+      panel.classList.add('active');
+      showToast('EVOLUTION UNLOCKED — CHOOSE MUTATION [1-3]', 3200);
+    }
+
+    function applyMutation(choiceIdx) {
+      if (choiceIdx < 0 || choiceIdx >= player.pendingChoices.length) return;
+      const chosen = player.pendingChoices[choiceIdx];
+      player.mutations.add(chosen.id);
+
+      if (chosen.id === 'extra_legs') {
+        const nextCount = player.legCount < 10 ? 10 : 12;
+        player.legCount = nextCount;
+        playerModel.buildLegs(nextCount);
+        player.maxBiomass += 35;
+        player.maxHp += 25;
+        player.hp = player.maxHp;
+        resetPlayerLegsFootprints();
+      } else if (chosen.id === 'giantism') {
+        player.spanScale *= 1.32;
+        resetPlayerLegsFootprints();
+      } else if (chosen.id === 'symbiosis') {
+        playerModel.organUniforms.uFluidColor.value.setHex(0xff9e2c);
+      } else if (chosen.id === 'venom') {
+        playerModel.organUniforms.uHotColor.value.setHex(0xd47aff);
+      }
+
+      player.pendingChoices = [];
+      document.getElementById('evo-panel').classList.remove('active');
+      audio.playEvolutionChime();
+      showToast(`MUTATED: ${chosen.title.toUpperCase()}`, 2600);
+    }
+
+    const keys = Object.create(null);
+    let mouseDownLeft = false;
+
+    window.addEventListener('keydown', (e) => {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (activeTag === 'input' || activeTag === 'textarea') return;
+
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+
+      if (!player.alive) return;
+
+      if (player.pendingChoices.length > 0 && (k === '1' || k === '2' || k === '3')) {
+        applyMutation(parseInt(k, 10) - 1);
+      }
+
+      if (k === 't') {
+        player.autoPilot = !player.autoPilot;
+        showToast(player.autoPilot ? 'AUTO-PILOT ENGAGED [T]' : 'MANUAL CONTROL RESTORED [T]', 1800);
+      }
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (player.siphonedByRival) {
+          player.siphonedByRival = null;
+          showToast('TORN FREE FROM RIVAL PROBOSCIS!', 1500);
+          const intact = playerModel.legs.filter((l) => !l.severed);
+          if (intact.length > 4 && Math.random() < 0.45) {
+            const victim = intact[Math.floor(Math.random() * intact.length)];
+            victim.severed = true;
+            victim.femurPivot.visible = false;
+            victim.tibiaPivot.visible = false;
+            victim.tarsusPivot.visible = false;
+            showToast('A WALKING LEG WAS SEVERED! FEED TO REGENERATE.', 2800);
+          }
+        }
+        triggerUmbrellaSwim();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    window.addEventListener('blur', () => {
+      for (const k of Object.keys(keys)) keys[k] = false;
+      mouseDownLeft = false;
+    });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button === 0) {
+        mouseDownLeft = true;
+        audio.init();
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) {
+        mouseDownLeft = false;
+      }
+    });
+
+    function triggerUmbrellaSwim() {
+      if (player.stamina < 24 || player.umbrellaCooldown > 0) return;
+      player.stamina -= 24;
+      player.umbrellaCooldown = 0.55;
+      player.burrowed = false;
+      player.vel.y = 8.2;
+      player.siphonPulse = 1.0;
+      audio.playUmbrellaPulse();
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2;
+        spawnPuff(
+          player.pos.x + Math.cos(ang) * 1.4,
+          player.pos.y - 0.3,
+          player.pos.z + Math.sin(ang) * 1.4,
+          Math.cos(ang) * 2.2,
+          1.4,
+          Math.sin(ang) * 2.2,
+          1.35,
+          0.95
+        );
+      }
+    }
+
+    function startGame(respawnReason = '') {
+      audio.init();
+      const inputVal = document.getElementById('player-name-input').value.trim();
+      player.name = inputVal || 'Pycnogon-01';
+      player.alive = true;
+      player.biomass = 20;
+      player.maxBiomass = 100;
+      player.level = 1;
+      player.nextEvoAt = 30;
+      player.hp = 100;
+      player.maxHp = 100;
+      player.stamina = 100;
+      player.spanScale = 1.0;
+      player.legCount = 8;
+      player.burrowed = false;
+      player.burrowBlend = 0;
+      player.mutations.clear();
+      player.pendingChoices = [];
+      player.siphonedByRival = null;
+
+      playerModel.buildLegs(8);
+      playerModel.organUniforms.uFluidColor.value.setHex(0x38f8ff);
+      playerModel.organUniforms.uHotColor.value.setHex(0xb8ff66);
+
+      const startX = (Math.random() - 0.5) * 80;
+      const startZ = (Math.random() - 0.5) * 80;
+      player.pos.set(startX, getTerrainHeight(startX, startZ) + 1.25, startZ);
+      player.vel.set(0, 0, 0);
+      player.yaw = 0;
+
+      resetPlayerLegsFootprints();
+      playerModel.root.visible = true;
+
+      document.getElementById('start-screen').style.display = 'none';
+      document.getElementById('hud').classList.add('active');
+      document.getElementById('evo-panel').classList.remove('active');
+      document.getElementById('hud-name').textContent = player.name;
+
+      if (respawnReason) {
+        showToast(respawnReason, 2800);
+      } else {
+        showToast('DIVE COMPLETE — SIPHON PREY WITH LEFT-CLICK', 2800);
+      }
+    }
+
+    function handlePlayerDeath(cause) {
+      player.alive = false;
+      player.siphonedByRival = null;
+      audio.setSiphoning(false);
+      playerModel.root.visible = false;
+
+      const banner = document.getElementById('death-banner');
+      banner.style.display = 'block';
+      banner.textContent = `SPECIMEN LOST: ${cause} — Reached Span ${(2.8 * player.spanScale).toFixed(1)} m`;
+
+      document.getElementById('hud').classList.remove('active');
+      document.getElementById('evo-panel').classList.remove('active');
+      document.getElementById('start-screen').style.display = 'flex';
+    }
+
+    document.getElementById('dive-btn').addEventListener('click', () => startGame());
+
+    // =========================================================================
+    // 11. PROBOSCIS SIPHON & BIOMASS GROWTH
+    // =========================================================================
+    function gainBiomass(amount) {
+      if (!player.alive) return;
+      player.biomass = Math.min(player.maxBiomass, player.biomass + amount);
+      player.hp = Math.min(player.maxHp, player.hp + amount * 0.25);
+      player.siphonPulse = Math.min(1.0, player.siphonPulse + amount * 0.08);
+
+      if (player.siphonPulse > 0.72) {
+        const severedLeg = playerModel.legs.find((l) => l.severed);
+        if (severedLeg) {
+          severedLeg.severed = false;
+          severedLeg.femurPivot.visible = true;
+          severedLeg.tibiaPivot.visible = true;
+          severedLeg.tarsusPivot.visible = true;
+          showToast('SEVERED WALKING LEG REGENERATED!', 2200);
+        }
+      }
+
+      const targetSpan = 0.85 + (player.biomass / player.maxBiomass) * 1.35 + (player.mutations.has('giantism') ? 0.55 : 0);
+      player.spanScale = THREE.MathUtils.lerp(player.spanScale, targetSpan, 0.08);
+
+      if (player.biomass >= player.nextEvoAt && player.pendingChoices.length === 0) {
+        player.level += 1;
+        if (player.level === 2) player.nextEvoAt = 60;
+        else if (player.level === 3) player.nextEvoAt = 100;
+        else player.nextEvoAt = player.maxBiomass;
+        offerEvolutions();
+        if (player.autoPilot && player.pendingChoices.length > 0) {
+          applyMutation(0);
+        }
+      }
+    }
+
+    function updateProboscisAndSiphon(dt, time) {
+      const forward = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+      const mouthWorld = player.pos.clone().addScaledVector(forward, 1.35 * player.spanScale);
+      mouthWorld.y += 0.1 * player.spanScale;
+
+      let latchedPos = null;
+      let isSiphoning = false;
+
+      if (mouseDownLeft && player.alive && !player.burrowed) {
+        const siphonRateBase = player.mutations.has('giantism') ? 26.0 : 18.5;
+        const reachDist = 5.4 * player.spanScale;
+
+        let bestPrey = null;
+        let bestDist = reachDist;
+        for (const p of preyList) {
+          if (p.biomass <= 0.5) continue;
+          const d = mouthWorld.distanceTo(p.pos);
+          if (d < bestDist) {
+            bestDist = d;
+            bestPrey = p;
+          }
+        }
+
+        let bestRival = null;
+        for (const r of rivalList) {
+          if (r.biomass >= player.biomass * 1.12) continue;
+          const d = mouthWorld.distanceTo(r.pos);
+          if (d < bestDist) {
+            bestDist = d;
+            bestRival = r;
+            bestPrey = null;
+          }
+        }
+
+        if (bestPrey) {
+          isSiphoning = true;
+          latchedPos = bestPrey.pos.clone().add(new THREE.Vector3(0, 0.55, 0));
+          if (player.mutations.has('venom')) {
+            bestPrey.stunTimer = 0.5;
+          }
+          const drained = Math.min(bestPrey.biomass, siphonRateBase * dt);
+          bestPrey.biomass -= drained;
+          gainBiomass(drained * 0.95);
+
+          const scaleRatio = Math.max(0.2, bestPrey.biomass / bestPrey.maxBiomass);
+          bestPrey.group.scale.setScalar(scaleRatio);
+
+          if (bestPrey.biomass <= 0.6) {
+            const nx = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+            const nz = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+            bestPrey.pos.set(nx, getTerrainHeight(nx, nz), nz);
+            bestPrey.group.position.copy(bestPrey.pos);
+            bestPrey.biomass = bestPrey.maxBiomass;
+            bestPrey.group.scale.setScalar(1.0);
+          }
+        } else if (bestRival) {
+          isSiphoning = true;
+          latchedPos = bestRival.pos.clone().add(new THREE.Vector3(0, 0.65 * bestRival.spanScale, 0));
+          if (player.mutations.has('venom')) {
+            bestRival.stunTimer = 0.5;
+          }
+          const drained = Math.min(bestRival.biomass, siphonRateBase * 0.82 * dt);
+          bestRival.biomass -= drained;
+          bestRival.hp -= drained * 0.9;
+          gainBiomass(drained * 0.9);
+
+          if (bestRival.biomass <= 8 || bestRival.hp <= 0) {
+            gainBiomass(18);
+            showToast(`CONSUMED RIVAL ${bestRival.name.toUpperCase()}!`, 2200);
+            const idx = rivalList.indexOf(bestRival);
+            scene.remove(bestRival.model.root);
+            rivalList[idx] = createRivalSpider(idx);
+          }
+        }
+      }
+
+      const targetExt = isSiphoning ? 1.38 : 1.0;
+      playerModel.proboscisPivot.scale.z = THREE.MathUtils.lerp(playerModel.proboscisPivot.scale.z, targetExt, 0.22);
+
+      for (const lip of playerModel.lips) {
+        const pulse = isSiphoning ? 0.24 + 0.14 * Math.sin(time * 24 + lip.baseAngle) : 0.04;
+        lip.mesh.rotation.x = pulse;
+      }
+
+      if (isSiphoning && latchedPos) {
+        playerModel.siphonBeam.visible = true;
+        const tipWorld = playerModel.proboscisPivot.localToWorld(new THREE.Vector3(0, 0, 0.95));
+        const dir = latchedPos.clone().sub(tipWorld);
+        const beamLen = dir.length();
+        playerModel.siphonBeam.position.set(0, 0, 0.95);
+        const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone().normalize());
+        const parentInvQuat = new THREE.Quaternion();
+        playerModel.proboscisPivot.getWorldQuaternion(parentInvQuat);
+        parentInvQuat.invert();
+        playerModel.siphonBeam.quaternion.copy(parentInvQuat.multiply(quat));
+        playerModel.siphonBeam.scale.set(
+          1.0 + Math.sin(time * 28) * 0.35,
+          1.0 + Math.cos(time * 28) * 0.35,
+          Math.max(0.1, beamLen / Math.max(0.01, player.spanScale))
+        );
+        playerModel.beamMat.opacity = 0.65 + 0.25 * Math.sin(time * 22);
+        audio.setSiphoning(true, player.siphonPulse);
+      } else {
+        playerModel.siphonBeam.visible = false;
+        playerModel.beamMat.opacity = 0.0;
+        audio.setSiphoning(false);
+      }
+
+      player.siphonPulse = Math.max(0, player.siphonPulse - dt * 1.4);
+      playerModel.organUniforms.uFill.value = THREE.MathUtils.clamp(player.biomass / player.maxBiomass, 0.12, 1.0);
+      playerModel.organUniforms.uPulse.value = player.siphonPulse;
+    }
+
+    // =========================================================================
+    // 12. SPIDER MOVEMENT, BURROW, UMBRELLA SWIM & PROCEDURAL IK LOOP
+    // =========================================================================
+    function updateSpiderKinematics(spiderObj, model, moveVec, dt, time, isPlayer) {
+      const groundY = getTerrainHeight(spiderObj.pos.x, spiderObj.pos.z);
+      const intactLegs = model.legs.filter((l) => !l.severed).length;
+      const legPenalty = 0.55 + 0.45 * (intactLegs / Math.max(4, model.legs.length));
+
+      let burrowing = false;
+      if (isPlayer) {
+        const wantsBurrow = Boolean(keys['shift']) && moveVec.lengthSq() < 0.05 && spiderObj.pos.y <= groundY + 1.45;
+        if (wantsBurrow && !spiderObj.burrowed) {
+          spiderObj.burrowed = true;
+          audio.playBurrowPuff();
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            spawnPuff(
+              spiderObj.pos.x + Math.cos(a) * 0.8,
+              groundY + 0.2,
+              spiderObj.pos.z + Math.sin(a) * 0.8,
+              Math.cos(a) * 1.5,
+              0.9,
+              Math.sin(a) * 1.5,
+              1.4,
+              1.1
+            );
+          }
+        } else if (!wantsBurrow) {
+          spiderObj.burrowed = false;
+        }
+        burrowing = spiderObj.burrowed;
+        spiderObj.burrowBlend = THREE.MathUtils.lerp(spiderObj.burrowBlend, burrowing ? 1.0 : 0.0, 0.14);
+        model.organUniforms.uOpacity.value = THREE.MathUtils.lerp(0.88, 0.24, spiderObj.burrowBlend);
+        model.exoskeletonMat.opacity = THREE.MathUtils.lerp(0.86, 0.22, spiderObj.burrowBlend);
+      }
+
+      const speed = (6.8 + (1.2 - Math.min(1.0, spiderObj.spanScale * 0.45)) * 2.6) * legPenalty;
+      const horizSpeed = moveVec.length();
+
+      if (horizSpeed > 0.01 && !burrowing) {
+        const dir = moveVec.clone().normalize();
+        spiderObj.vel.x = THREE.MathUtils.lerp(spiderObj.vel.x, dir.x * speed, 0.18);
+        spiderObj.vel.z = THREE.MathUtils.lerp(spiderObj.vel.z, dir.z * speed, 0.18);
+        const desiredYaw = Math.atan2(dir.x, dir.z);
+        let diff = desiredYaw - spiderObj.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        spiderObj.yaw += diff * 0.14;
+      } else {
+        spiderObj.vel.x *= 0.84;
+        spiderObj.vel.z *= 0.84;
+      }
+
+      const g = 16.5;
+      spiderObj.vel.y -= g * dt;
+
+      spiderObj.pos.addScaledVector(spiderObj.vel, dt);
+
+      const limit = HALF_WORLD - 6;
+      spiderObj.pos.x = THREE.MathUtils.clamp(spiderObj.pos.x, -limit, limit);
+      spiderObj.pos.z = THREE.MathUtils.clamp(spiderObj.pos.z, -limit, limit);
+
+      for (const rc of rockColliders) {
+        if (spiderObj.pos.y < rc.topY) {
+          const dx = spiderObj.pos.x - rc.x;
+          const dz = spiderObj.pos.z - rc.z;
+          const dist = Math.hypot(dx, dz);
+          const minD = rc.radius + 0.85 * spiderObj.spanScale;
+          if (dist < minD && dist > 0.001) {
+            spiderObj.pos.x = rc.x + (dx / dist) * minD;
+            spiderObj.pos.z = rc.z + (dz / dist) * minD;
+          }
+        }
+      }
+
+      const newGroundY = getTerrainHeight(spiderObj.pos.x, spiderObj.pos.z);
+      const hoverHeight = (1.18 - spiderObj.burrowBlend * 0.85) * spiderObj.spanScale;
+      const targetBodyY = newGroundY + hoverHeight;
+
+      if (spiderObj.pos.y <= targetBodyY && spiderObj.vel.y <= 0) {
+        spiderObj.pos.y = targetBodyY;
+        spiderObj.vel.y = 0;
+      }
+
+      if (isPlayer && player.mutations.has('symbiosis')) {
+        for (const v of VENTS) {
+          if (Math.hypot(spiderObj.pos.x - v.x, spiderObj.pos.z - v.z) < v.radius + 4.0) {
+            gainBiomass(7.5 * dt);
+          }
+        }
+      } else if (isPlayer) {
+        for (const v of VENTS) {
+          if (Math.hypot(spiderObj.pos.x - v.x, spiderObj.pos.z - v.z) < 4.2) {
+            player.hp -= 12.0 * dt;
+            if (player.hp <= 0) {
+              handlePlayerDeath('Hydrothermal Vent Scalding');
+              return;
+            }
+          }
+        }
+      }
+
+      model.root.position.copy(spiderObj.pos);
+      model.root.rotation.y = spiderObj.yaw;
+      model.root.scale.setScalar(spiderObj.spanScale);
+
+      const airborne = spiderObj.pos.y > newGroundY + hoverHeight + 0.45;
+      const umbrellaPose = airborne ? THREE.MathUtils.clamp((spiderObj.vel.y + 4) * 0.14, -0.5, 0.65) : 0.0;
+
+      const moveSpeedNow = Math.hypot(spiderObj.vel.x, spiderObj.vel.z);
+      spiderObj.stepClock += dt * (2.4 + moveSpeedNow * 1.15);
+
+      for (const leg of model.legs) {
+        if (leg.severed) continue;
+
+        const idealReach = 1.68 * spiderObj.spanScale;
+        const localSideAngle = (leg.side > 0 ? 1.18 : -1.18) + leg.zAnchor * 0.68;
+        const worldAngle = spiderObj.yaw + localSideAngle;
+
+        // Identical forward/backward stride swing along forward/right axes on both sides
+        const fwdX = Math.sin(spiderObj.yaw);
+        const fwdZ = Math.cos(spiderObj.yaw);
+        const strideSwing = Math.cos(spiderObj.stepClock + leg.phaseOffset) * 0.45 * spiderObj.spanScale * Math.min(1.2, moveSpeedNow * 0.25);
+
+        const idealX = spiderObj.pos.x + Math.cos(worldAngle) * idealReach + fwdX * strideSwing + spiderObj.vel.x * 0.14;
+        const idealZ = spiderObj.pos.z + Math.sin(worldAngle) * idealReach + fwdZ * strideSwing + spiderObj.vel.z * 0.14;
+        const idealY = getTerrainHeight(idealX, idealZ);
+
+        const distFromIdeal = Math.hypot(leg.footWorld.x - idealX, leg.footWorld.z - idealZ);
+        const gaitWave = Math.sin(spiderObj.stepClock + leg.phaseOffset);
+
+        if (!leg.stepping && (distFromIdeal > 1.15 * spiderObj.spanScale || (moveSpeedNow > 0.6 && gaitWave > 0.72))) {
+          leg.stepping = true;
+          leg.stepProgress = 0.0;
+          leg.stepStart.copy(leg.footWorld);
+          leg.stepTarget.set(idealX, idealY, idealZ);
+        }
+
+        if (leg.stepping) {
+          leg.stepProgress += dt * (4.4 + moveSpeedNow * 0.35);
+          const t = Math.min(1.0, leg.stepProgress);
+          const ease = t * t * (3 - 2 * t);
+          const lift = Math.sin(t * Math.PI) * 0.52 * spiderObj.spanScale;
+
+          leg.footWorld.lerpVectors(leg.stepStart, leg.stepTarget, ease);
+          leg.footWorld.y = THREE.MathUtils.lerp(leg.stepStart.y, leg.stepTarget.y, ease) + lift;
+
+          if (t >= 1.0) {
+            leg.stepping = false;
+            leg.footWorld.y = getTerrainHeight(leg.footWorld.x, leg.footWorld.z);
+            stampTrackGroove(leg.footWorld.x, leg.footWorld.z, 0.42 * spiderObj.spanScale, 0.16);
+            if (isPlayer) {
+              audio.playFootstep(Math.min(1.5, moveSpeedNow * 0.25));
+              if (Math.random() < 0.35) {
+                audio.playBenthicMicroSound(Math.random() < 0.5 ? 'shrimp' : 'sand', 0.8);
+              }
+              spawnPuff(
+                leg.footWorld.x,
+                leg.footWorld.y + 0.08,
+                leg.footWorld.z,
+                SURGE_DIR.x * 0.35 + (Math.random() - 0.5) * 0.6,
+                0.48 + Math.random() * 0.35,
+                SURGE_DIR.y * 0.35 + (Math.random() - 0.5) * 0.6,
+                0.78 * spiderObj.spanScale,
+                1.15
+              );
+            }
+          }
+        } else {
+          leg.footWorld.y = getTerrainHeight(leg.footWorld.x, leg.footWorld.z);
+        }
+
+        if (airborne) {
+          leg.coxaPivot.rotation.y = leg.side * 0.25;
+          leg.femurPivot.rotation.z = leg.side * (-0.55 - umbrellaPose * 0.4);
+          leg.tibiaPivot.rotation.z = leg.side * -0.65;
+          leg.tarsusPivot.rotation.z = leg.side * -0.25;
+        } else {
+          solveLegIK(leg, spiderObj.pos, spiderObj.yaw, spiderObj.spanScale, leg.footWorld);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 13. RIVAL AI BEHAVIOR, DISTANCE CULLING & MINI-RADAR RENDERER
+    // =========================================================================
+    function updateRivals(dt, time) {
+      for (let i = 0; i < rivalList.length; i++) {
+        const r = rivalList[i];
+        r.aiTimer -= dt;
+        if (r.stunTimer > 0) r.stunTimer -= dt;
+
+        r.spanScale = THREE.MathUtils.lerp(r.spanScale, 0.72 + (r.biomass / 130) * 1.45, 0.05);
+        r.model.organUniforms.uFill.value = THREE.MathUtils.clamp(r.biomass / 160, 0.15, 1.0);
+
+        const moveVec = new THREE.Vector3();
+        if (r.stunTimer <= 0 && r.aiTimer <= 0) {
+          r.aiTimer = 1.2 + Math.random() * 2.2;
+
+          const distToPlayer = player.alive ? r.pos.distanceTo(player.pos) : 999;
+          if (player.alive && distToPlayer < 16 && player.biomass > r.biomass * 1.25 && !player.burrowed) {
+            const away = r.pos.clone().sub(player.pos).setY(0).normalize();
+            r.targetYaw = Math.atan2(away.x, away.z);
+          } else if (player.alive && distToPlayer < 11 && r.biomass > player.biomass * 1.25 && !player.burrowed) {
+            const toward = player.pos.clone().sub(r.pos).setY(0).normalize();
+            r.targetYaw = Math.atan2(toward.x, toward.z);
+          } else {
+            let nearest = null;
+            let bestD = 28;
+            for (const p of preyList) {
+              const d = r.pos.distanceTo(p.pos);
+              if (d < bestD) {
+                bestD = d;
+                nearest = p;
+              }
+            }
+            if (nearest) {
+              const dir = nearest.pos.clone().sub(r.pos).setY(0).normalize();
+              r.targetYaw = Math.atan2(dir.x, dir.z);
+            } else {
+              r.targetYaw += (Math.random() - 0.5) * 2.4;
+            }
+          }
+        }
+
+        if (r.stunTimer <= 0) {
+          moveVec.set(Math.sin(r.targetYaw), 0, Math.cos(r.targetYaw));
+        }
+
+        if (player.alive && !player.burrowed && r.biomass > player.biomass * 1.32 && r.pos.distanceTo(player.pos) < 3.6 * r.spanScale) {
+          const slowMult = player.mutations.has('venom') ? 0.3 : 1.0;
+          const bite = 9.5 * slowMult * dt;
+          player.hp -= bite;
+          player.biomass = Math.max(5, player.biomass - bite * 0.6);
+          r.biomass = Math.min(240, r.biomass + bite * 0.5);
+          player.siphonedByRival = r;
+          r.model.siphonBeam.visible = true;
+          r.model.beamMat.opacity = 0.65;
+          if (player.hp <= 0) {
+            handlePlayerDeath(`Siphoned by ${r.name}`);
+            return;
+          }
+        } else {
+          if (player.siphonedByRival === r) player.siphonedByRival = null;
+          r.model.siphonBeam.visible = false;
+          r.model.beamMat.opacity = 0.0;
+        }
+
+        updateSpiderKinematics(r, r.model, moveVec, dt, time, false);
+      }
+    }
+
+    function updateInstancedCulling(system) {
+      const camPos = camera.position;
+      const cullDistSq = 135 * 135;
+      const activeCount = system.mesh ? system.mesh.count : system.count;
+      for (let i = 0; i < activeCount; i++) {
+        const p = system.positions[i];
+        if (!p || !system.baseMatrices[i]) continue;
+        const dx = p.x - camPos.x;
+        const dz = p.z - camPos.z;
+        if (dx * dx + dz * dz > cullDistSq) {
+          dummy.position.set(0, -600, 0);
+          dummy.scale.set(0.0001, 0.0001, 0.0001);
+          dummy.updateMatrix();
+          system.mesh.setMatrixAt(i, dummy.matrix);
+        } else {
+          system.mesh.setMatrixAt(i, system.baseMatrices[i]);
+        }
+      }
+      system.mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    const radarCanvas = document.getElementById('radar-canvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    function renderRadar() {
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const radarRange = 85;
+
+      radarCtx.clearRect(0, 0, w, h);
+
+      radarCtx.strokeStyle = 'rgba(72, 240, 255, 0.16)';
+      radarCtx.lineWidth = 1;
+      radarCtx.beginPath();
+      radarCtx.arc(cx, cy, w * 0.25, 0, Math.PI * 2);
+      radarCtx.stroke();
+      radarCtx.beginPath();
+      radarCtx.arc(cx, cy, w * 0.46, 0, Math.PI * 2);
+      radarCtx.stroke();
+
+      const originX = player.alive ? player.pos.x : 0;
+      const originZ = player.alive ? player.pos.z : 0;
+
+      const heading = player.alive ? -player.yaw : 0;
+      const cosH = Math.cos(heading);
+      const sinH = Math.sin(heading);
+
+      function toRadar(wx, wz) {
+        const rx = (wx - originX) / radarRange;
+        const rz = (wz - originZ) / radarRange;
+        const dx = rx * cosH - rz * sinH;
+        const dz = rx * sinH + rz * cosH;
+        const mag = Math.hypot(dx, dz);
+        const clamped = mag > 0.92 ? 0.92 / mag : 1.0;
+        return {
+          x: cx + dx * clamped * (w * 0.46),
+          y: cy - dz * clamped * (h * 0.46)
+        };
+      }
+
+      // Rotating sonar sweep beam
+      const sweepAngle = performance.now() * 0.0022;
+      radarCtx.save();
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy);
+      radarCtx.arc(cx, cy, w * 0.46, sweepAngle - 0.45, sweepAngle);
+      radarCtx.closePath();
+      radarCtx.fillStyle = 'rgba(72, 240, 255, 0.14)';
+      radarCtx.fill();
+      radarCtx.strokeStyle = 'rgba(72, 240, 255, 0.65)';
+      radarCtx.lineWidth = 1.5;
+      radarCtx.beginPath();
+      radarCtx.moveTo(cx, cy);
+      radarCtx.lineTo(cx + Math.cos(sweepAngle) * (w * 0.46), cy + Math.sin(sweepAngle) * (h * 0.46));
+      radarCtx.stroke();
+      radarCtx.restore();
+
+      // Hydrothermal vents (cyan blips)
+      for (const v of VENTS) {
+        const pt = toRadar(v.x, v.z);
+        radarCtx.fillStyle = '#48f0ff';
+        radarCtx.beginPath();
+        radarCtx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+
+      // Nearby prey (green blips)
+      radarCtx.fillStyle = '#58ff9c';
+      for (let i = 0; i < preyList.length; i += 2) {
+        const p = preyList[i];
+        const pt = toRadar(p.pos.x, p.pos.z);
+        radarCtx.beginPath();
+        radarCtx.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+
+      // Rival AI sea spiders (red blips)
+      for (const r of rivalList) {
+        const pt = toRadar(r.pos.x, r.pos.z);
+        radarCtx.fillStyle = '#ff4d6d';
+        radarCtx.beginPath();
+        radarCtx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+        radarCtx.fill();
+      }
+
+      radarCtx.fillStyle = '#ffffff';
+      radarCtx.beginPath();
+      radarCtx.arc(cx, cy, 4.2, 0, Math.PI * 2);
+      radarCtx.fill();
+    }
+
+    function updateHUD() {
+      if (!player.alive) return;
+      const intactLegs = playerModel.legs.filter((l) => !l.severed).length;
+      const spanMeters = (2.8 * player.spanScale).toFixed(1);
+      const bioPct = Math.round((player.biomass / player.maxBiomass) * 100);
+      const depthMeters = Math.round(1400 - player.pos.y * 12);
+
+      document.getElementById('hud-legs').textContent = `${intactLegs} / ${player.legCount} Legs`;
+      document.getElementById('hud-span').textContent = `${spanMeters} m`;
+      const apTag = player.autoPilot ? ' [AUTO-T]' : '';
+      document.getElementById('hud-muts').textContent = (player.mutations.size > 0 ? `${player.mutations.size} Active` : 'None') + apTag;
+      document.getElementById('hud-bio-pct').textContent = `${bioPct}%`;
+      document.getElementById('hud-depth').textContent = `${depthMeters.toLocaleString()} m`;
+      document.getElementById('bio-bar').style.width = `${bioPct}%`;
+
+      const stamPct = Math.round((player.stamina / player.maxStamina) * 100);
+      const hpPct = Math.max(0, Math.round((player.hp / player.maxHp) * 100));
+      document.getElementById('hud-stam').textContent = `${stamPct}%`;
+      document.getElementById('stam-bar').style.width = `${stamPct}%`;
+      document.getElementById('hud-hp').textContent = `${hpPct}%`;
+      document.getElementById('hp-bar').style.width = `${hpPct}%`;
+
+      const entries = rivalList.map((r) => ({
+        name: r.name,
+        span: 2.8 * r.spanScale,
+        isPlayer: false
+      }));
+      entries.push({
+        name: player.name,
+        span: 2.8 * player.spanScale,
+        isPlayer: true
+      });
+      entries.sort((a, b) => b.span - a.span);
+
+      const lbEl = document.getElementById('lb-list');
+      lbEl.innerHTML = entries
+        .slice(0, 10)
+        .map(
+          (e, idx) => `
+          <div class="lb-row ${e.isPlayer ? 'player' : ''}">
+            <span class="lb-name">#${idx + 1} ${e.name}</span>
+            <span class="lb-val">${e.span.toFixed(1)}m</span>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+        // =========================================================================
+    // 13B. TRUE UNDERWATER CAMERA OPTICS POST-PROCESSING PASS
+    // =========================================================================
+    const sceneRT = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter
+    });
+
+    const opticsScene = new THREE.Scene();
+    const opticsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const opticsUniforms = {
+      uSceneTex: { value: sceneRT.texture },
+      uTime: sharedUniforms.uTime,
+      uPitchUp: { value: 0.0 },
+      uLightScreenPos: { value: new THREE.Vector2(0.5, 0.48) },
+      uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) }
+    };
+
+    const opticsMat = new THREE.ShaderMaterial({
+      uniforms: opticsUniforms,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uSceneTex;
+        uniform float uTime;
+        uniform float uPitchUp;
+        uniform vec2 uLightScreenPos;
+        uniform float uAspect;
+        varying vec2 vUv;
+
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        void main() {
+          // 1. Curved glass dome port radial barrel distortion & subtle edge chromatic aberration
+          vec2 centered = vUv - 0.5;
+          centered.x *= uAspect;
+          float r2 = dot(centered, centered);
+          float barrel = 1.0 + 0.055 * r2 + 0.018 * r2 * r2;
+          vec2 baseUv = (vUv - 0.5) / barrel + 0.5;
+
+          float caOffset = 0.0028 * r2;
+          vec2 dirRadial = normalize(vUv - 0.5 + vec2(1e-5));
+          float rCol = texture2D(uSceneTex, clamp(baseUv + dirRadial * caOffset, 0.001, 0.999)).r;
+          float gCol = texture2D(uSceneTex, clamp(baseUv, 0.001, 0.999)).g;
+          float bCol = texture2D(uSceneTex, clamp(baseUv - dirRadial * caOffset, 0.001, 0.999)).b;
+          vec3 col = vec3(rCol, gCol, bCol);
+
+          // 2. Backscatter lighting: soft out-of-focus bokeh orbs near spotlight/glow
+          vec2 lightUv = uLightScreenPos;
+          float bokehAccum = 0.0;
+          for (int i = 0; i < 14; i++) {
+            float fi = float(i);
+            vec2 seed = vec2(fi * 13.7, fi * 29.3);
+            vec2 orbPos = vec2(
+              fract(hash12(seed) + sin(uTime * 0.25 + fi) * 0.08),
+              fract(hash12(seed + 4.1) + cos(uTime * 0.2 + fi * 1.3) * 0.08)
+            );
+            vec2 delta = (vUv - orbPos) * vec2(uAspect, 1.0);
+            float d = length(delta);
+            float radius = 0.018 + 0.025 * hash12(seed + 9.2);
+            float softOrb = smoothstep(radius, radius * 0.15, d);
+            float lightProximity = exp(-length(orbPos - lightUv) * 2.4);
+            bokehAccum += softOrb * (0.35 + 0.65 * lightProximity);
+          }
+          col += vec3(0.42, 0.92, 1.0) * clamp(bokehAccum, 0.0, 1.2) * 0.065;
+
+          // 3. Snell's Window (~97 deg cone) when camera pitches upward toward surface
+          if (uPitchUp > 0.01) {
+            vec2 pUv = (vUv - 0.5) * vec2(uAspect, 1.0);
+            float coneRadius = 0.42;
+            float distCone = length(pUv);
+            float windowMask = 1.0 - smoothstep(coneRadius * 0.86, coneRadius, distCone);
+            vec3 snellBright = vec3(0.58, 0.96, 1.0) * (1.25 - distCone * 1.4);
+            vec3 tirDark = col * 0.28 + vec3(0.01, 0.04, 0.06);
+            vec3 snellComposite = mix(tirDark, max(col, snellBright), windowMask);
+            col = mix(col, snellComposite, clamp(uPitchUp * 1.4, 0.0, 0.95));
+          }
+
+          // Subtle vignette at dome rim
+          float vig = 1.0 - smoothstep(0.45, 1.15, r2);
+          col *= mix(0.76, 1.0, vig);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    opticsScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), opticsMat));
+
+    // =========================================================================
+    // 14. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    let frameCount = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      try {
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      sharedUniforms.uTime.value = elapsed;
+      godRayMat.uniforms.uTime.value = elapsed;
+
+      for (let i = 0; i < preyList.length; i++) {
+        const p = preyList[i];
+        if (p.kind === 'cucumber' && p.stunTimer <= 0) {
+          p.aiTimer -= dt;
+          if (p.aiTimer <= 0) {
+            p.aiTimer = 2.0 + Math.random() * 2.5;
+            p.yaw += (Math.random() - 0.5) * 2.0;
+          }
+          p.pos.x += Math.sin(p.yaw) * p.speed * dt;
+          p.pos.z += Math.cos(p.yaw) * p.speed * dt;
+          p.pos.y = getTerrainHeight(p.pos.x, p.pos.z);
+          p.group.position.copy(p.pos);
+          p.group.rotation.y = p.yaw;
+          if (frameCount % 2 === 0) {
+            stampTrackGroove(p.pos.x, p.pos.z, 0.45, 0.08);
+          }
+        }
+        if (p.stunTimer > 0) p.stunTimer -= dt;
+      }
+
+      for (let i = 0; i < symbionts.length; i++) {
+        const sb = symbionts[i];
+        const ang = elapsed * 1.4 + sb.phase;
+        const sx = sb.host.pos.x + Math.cos(ang) * 0.42;
+        const sz = sb.host.pos.z + Math.sin(ang) * 0.42;
+        sb.mesh.position.set(sx, getTerrainHeight(sx, sz) + 0.18, sz);
+        sb.mesh.rotation.y = -ang;
+      }
+
+      if (player.alive) {
+        player.umbrellaCooldown = Math.max(0, player.umbrellaCooldown - dt);
+        player.stamina = Math.min(player.maxStamina, player.stamina + 16.0 * dt);
+
+        const camForward = new THREE.Vector3();
+        camera.getWorldDirection(camForward);
+        camForward.y = 0;
+        if (camForward.lengthSq() > 0.0001) camForward.normalize();
+        const camRight = new THREE.Vector3().crossVectors(camForward, new THREE.Vector3(0, 1, 0)).normalize();
+
+        // Magnetic biomass orb attraction & collection
+        for (const orb of bioOrbs) {
+          const toPlayer = player.pos.clone().sub(orb.pos);
+          const distOrb = toPlayer.length();
+          if (distOrb < 12.0 * player.spanScale && distOrb > 0.01) {
+            toPlayer.normalize();
+            orb.pos.addScaledVector(toPlayer, (14.0 / Math.max(1.2, distOrb)) * dt * 3.5);
+          } else {
+            orb.pos.y = getTerrainHeight(orb.pos.x, orb.pos.z) + 0.45 + Math.sin(elapsed * 2.5 + orb.phase) * 0.14;
+          }
+          orb.mesh.position.copy(orb.pos);
+          if (distOrb < 2.2 * player.spanScale) {
+            gainBiomass(orb.value);
+            const nx = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+            const nz = (Math.random() - 0.5) * (WORLD_SIZE - 45);
+            orb.pos.set(nx, getTerrainHeight(nx, nz) + 0.45, nz);
+            orb.mesh.position.copy(orb.pos);
+          }
+        }
+
+        const moveInput = new THREE.Vector3();
+        if (player.autoPilot) {
+          // Check for larger rival predators nearby
+          let threat = null;
+          let threatDist = 14.0;
+          for (const r of rivalList) {
+            if (r.biomass > player.biomass * 1.25) {
+              const d = r.pos.distanceTo(player.pos);
+              if (d < threatDist) {
+                threatDist = d;
+                threat = r;
+              }
+            }
+          }
+          if (threat) {
+            const away = player.pos.clone().sub(threat.pos).setY(0).normalize();
+            moveInput.copy(away);
+            if (threatDist < 6.5 && player.stamina >= 28) {
+              triggerUmbrellaSwim();
+            } else if (threatDist < 8.5) {
+              keys['shift'] = true;
+            }
+          } else {
+            keys['shift'] = false;
+            // Steer toward nearest prey or orb
+            let targetPos = null;
+            let bestD = 999;
+            for (const p of preyList) {
+              if (p.biomass <= 0.6) continue;
+              const d = p.pos.distanceTo(player.pos);
+              if (d < bestD) {
+                bestD = d;
+                targetPos = p.pos;
+              }
+            }
+            for (const orb of bioOrbs) {
+              const d = orb.pos.distanceTo(player.pos) * 0.85;
+              if (d < bestD) {
+                bestD = d;
+                targetPos = orb.pos;
+              }
+            }
+            if (targetPos) {
+              const toTarget = targetPos.clone().sub(player.pos).setY(0);
+              const distT = toTarget.length();
+              if (distT > 0.1) moveInput.copy(toTarget.normalize());
+              mouseDownLeft = distT < 6.2 * player.spanScale;
+            }
+          }
+        } else {
+          if (keys['w'] || keys['arrowup']) moveInput.add(camForward);
+          if (keys['s'] || keys['arrowdown']) moveInput.sub(camForward);
+          if (keys['d'] || keys['arrowright']) moveInput.add(camRight);
+          if (keys['a'] || keys['arrowleft']) moveInput.sub(camRight);
+        }
+
+        updateSpiderKinematics(player, playerModel, moveInput, dt, elapsed, true);
+        updateProboscisAndSiphon(dt, elapsed);
+
+        const prevTarget = controls.target.clone();
+        const desiredTarget = player.pos.clone().add(new THREE.Vector3(0, 1.15 * player.spanScale, 0));
+        controls.target.lerp(desiredTarget, 0.14);
+        const deltaTarget = controls.target.clone().sub(prevTarget);
+        camera.position.add(deltaTarget);
+
+        // Bathyal submersible / bioluminescent spotlight attached to player
+        const fDir = new THREE.Vector3(Math.sin(player.yaw), -0.18, Math.cos(player.yaw)).normalize();
+        bathyalSpot.position.set(player.pos.x, player.pos.y + 1.4 * player.spanScale, player.pos.z);
+        bathyalSpot.target.position.copy(player.pos).addScaledVector(fDir, 9.0);
+        bathyalSpot.target.updateMatrixWorld();
+
+        sunLight.position.set(player.pos.x + 42, player.pos.y + 88, player.pos.z + 32);
+        sunLight.target.position.copy(player.pos);
+        sunLight.target.updateMatrixWorld();
+      } else {
+        const orbitAngle = elapsed * 0.14;
+        camera.position.set(Math.cos(orbitAngle) * 24, 13, Math.sin(orbitAngle) * 24);
+        controls.target.set(0, getTerrainHeight(0, 0) + 1.5, 0);
+        bathyalSpot.position.set(camera.position.x, camera.position.y + 1.5, camera.position.z);
+        bathyalSpot.target.position.copy(controls.target);
+        bathyalSpot.target.updateMatrixWorld();
+      }
+
+      // Update world-locked track window & current smoothing pass
+      trackUniforms.uPrevCenter.value.copy(sharedUniforms.uTrackCenter.value);
+      sharedUniforms.uTrackCenter.value.set(
+        player.alive ? player.pos.x : camera.position.x,
+        player.alive ? player.pos.z : camera.position.z
+      );
+      trackUniforms.uTrackCenter.value.copy(sharedUniforms.uTrackCenter.value);
+      trackUniforms.uDt.value = dt;
+      trackUniforms.uTime.value = elapsed;
+      const prevRt = renderer.getRenderTarget();
+      renderer.setRenderTarget(trackRT_B);
+      renderer.render(trackUpdateScene, trackUpdateCam);
+      renderer.setRenderTarget(prevRt);
+      const swTex = trackRT_A.texture;
+      trackRT_A.texture = trackRT_B.texture;
+      trackRT_B.texture = swTex;
+      trackUniforms.uPrevTrack.value = trackRT_A.texture;
+      sharedUniforms.uTrackMap.value = trackRT_A.texture;
+
+      updateRivals(dt, elapsed);
+
+      const anchorX = player.alive ? player.pos.x : camera.position.x;
+      const anchorZ = player.alive ? player.pos.z : camera.position.z;
+
+      const sArr = snowGeo.attributes.position.array;
+      for (let i = 0; i < SNOW_COUNT; i++) {
+        const idx = i * 3;
+        sArr[idx + 1] -= 0.65 * dt;
+        sArr[idx] += Math.sin(elapsed * 0.6 + snowSeeds[i]) * 0.25 * dt;
+        if (sArr[idx + 1] < -8) {
+          sArr[idx + 1] = 28;
+          sArr[idx] = anchorX + (Math.random() - 0.5) * 110;
+          sArr[idx + 2] = anchorZ + (Math.random() - 0.5) * 110;
+        }
+      }
+      snowGeo.attributes.position.needsUpdate = true;
+
+      const bArr = bubbleGeo.attributes.position.array;
+      for (let i = 0; i < BUBBLE_COUNT; i++) {
+        const idx = i * 3;
+        bArr[idx + 1] += 2.2 * dt;
+        bArr[idx] += Math.cos(elapsed * 1.4 + i) * 0.35 * dt;
+        if (bArr[idx + 1] > 26) {
+          bArr[idx + 1] = -6;
+          bArr[idx] = anchorX + (Math.random() - 0.5) * 90;
+          bArr[idx + 2] = anchorZ + (Math.random() - 0.5) * 90;
+        }
+      }
+      bubbleGeo.attributes.position.needsUpdate = true;
+
+      if (frameCount % 3 === 0) {
+        for (const v of VENTS) {
+          if (Math.hypot(v.x - anchorX, v.z - anchorZ) < 120) {
+            spawnPuff(
+              v.x + (Math.random() - 0.5) * 1.4,
+              v.y + 4.8,
+              v.z + (Math.random() - 0.5) * 1.4,
+              (Math.random() - 0.5) * 1.2,
+              3.4 + Math.random() * 1.6,
+              (Math.random() - 0.5) * 1.2,
+              2.2,
+              2.2
+            );
+          }
+        }
+      }
+
+      let puffDirty = false;
+      for (let i = 0; i < PUFF_COUNT; i++) {
+        const p = puffs[i];
+        if (!p.active) continue;
+        puffDirty = true;
+        p.age += dt;
+        if (p.age >= p.maxAge) {
+          p.active = false;
+          dummy.position.set(0, -500, 0);
+          dummy.scale.set(0.0001, 0.0001, 0.0001);
+          dummy.updateMatrix();
+          puffInst.setMatrixAt(i, dummy.matrix);
+        } else {
+          const lifeRatio = p.age / p.maxAge;
+          // Velocity-driven benthic silt settling & gentle ocean surge drift
+          p.vel.y -= 1.65 * dt;
+          p.vel.x = THREE.MathUtils.lerp(p.vel.x, SURGE_DIR.x * 0.45, dt * 1.4);
+          p.vel.z = THREE.MathUtils.lerp(p.vel.z, SURGE_DIR.y * 0.45, dt * 1.4);
+          p.pos.addScaledVector(p.vel, dt);
+          const floorY = getTerrainHeight(p.pos.x, p.pos.z) + 0.05;
+          if (p.pos.y < floorY) {
+            p.pos.y = floorY;
+            p.vel.y = 0;
+          }
+          const sc = p.scale * (0.4 + lifeRatio * 1.3) * (1.0 - lifeRatio * 0.65);
+          dummy.position.copy(p.pos);
+          dummy.rotation.set(p.age * 1.5, p.age * 1.1, 0);
+          dummy.scale.setScalar(Math.max(0.01, sc));
+          dummy.updateMatrix();
+          puffInst.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      if (puffDirty) puffInst.instanceMatrix.needsUpdate = true;
+
+      if (frameCount % 4 === 0) {
+        updateInstancedCulling(kelpSystem);
+        updateInstancedCulling(coralSystem);
+        updateInstancedCulling(brainSystem);
+        updateInstancedCulling(rockSystem);
+      }
+
+      if (frameCount % 3 === 0 && player.alive) {
+        updateHUD();
+        renderRadar();
+      }
+
+      controls.update();
+      const viewDir = new THREE.Vector3();
+      camera.getWorldDirection(viewDir);
+      opticsUniforms.uPitchUp.value = Math.max(0, viewDir.y);
+
+      const spotProj = bathyalSpot.position.clone().project(camera);
+      opticsUniforms.uLightScreenPos.value.set(
+        THREE.MathUtils.clamp(spotProj.x * 0.5 + 0.5, 0.0, 1.0),
+        THREE.MathUtils.clamp(spotProj.y * 0.5 + 0.5, 0.0, 1.0)
+      );
+
+      renderer.setRenderTarget(sceneRT);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(opticsScene, opticsCam);
+      frameCount++;
+      } catch (err) {
+        const box = document.getElementById('death-banner');
+        if (box) {
+          box.style.display = 'block';
+          box.textContent = 'Runtime error: ' + (err && err.message ? err.message : String(err));
+        }
+        const start = document.getElementById('start-screen');
+        if (start) start.style.display = 'flex';
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      sceneRT.setSize(window.innerWidth, window.innerHeight);
+      opticsUniforms.uAspect.value = camera.aspect;
+    });
+
+    animate();
+  </script>
+</body>
+</html>
